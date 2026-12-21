@@ -87,7 +87,7 @@ src/
 
 ## 아이템 8종
 
-폭탄(주변 처치) · 얼음(정지) · 방어막(무적) · 속도(이동 빠르게) · 회복 ·
+폭탄(주변 처치) · 얼음(정지) · 방어막(무적) · 속도(이동 빠르게) · 회복(체력이 가득하면 넘친 만큼 **보호막**, 최대 체력의 50%까지) ·
 연사(공격 속도↑) · 세 갈래(발사체 +2) · 조청(곰팡이 느려짐)
 새 아이템 추가: `config.items.types`에 항목 → `items.js applyItem`에 효과 → `render.js drawItemIcon`에 아이콘.
 
@@ -97,6 +97,7 @@ src/
 - 카드 등급: 일반 70% / 희귀 25% / 영웅 5%. 강화 9종: 장비(떡피·고물·참기름·고명), 능력(공격 속도·발사체·관통·사거리), 간식(체력 회복).
 - 새 강화 추가: `config.upgrades.list`에 항목 → `upgrades.js applyUpgrade`에 효과 한 줄 (필요하면 `player.js` 능력치 추가).
 - 능력치는 `player` 객체에 있다(`damageMul`, `fireRateMul`, `extraShots`, `pierce`, `rangeMul`, `pickupRange`, `speed`, `maxHp`). 한 판이 끝나면 사라진다(영구 성장 없음).
+- 보호막(`player.barrier`): 체력이 가득할 때 회복하면(아이템·간식 카드) 넘친 만큼 쌓이고, 피해를 체력보다 먼저 받는다. 한도 `player.barrierMaxRatio`.
 - 저장: 최고 레벨 `chaltteok.bestLevel`, 최고 생존 시간 `chaltteok.bestTime`.
 
 ## 화면과 좌표(중요)

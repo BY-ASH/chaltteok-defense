@@ -13,6 +13,7 @@ export function createPlayer() {
     r: PCFG.radius,
     hp: PCFG.maxHp,
     maxHp: PCFG.maxHp,
+    barrier: 0, // 보호막(체력보다 먼저 닳음). 체력이 가득할 때 회복하면 생겨요
     speed: PCFG.speed,
     pickupRange: PCFG.pickupRange, // 아이템·경험치 획득 범위
     // 레벨업 강화로 올라가는 능력치(처음엔 기본값)
@@ -33,6 +34,26 @@ export function createPlayer() {
     moving: false,
     walkPhase: 0,
   };
+}
+
+// 보호막이 최대 얼마까지 쌓일 수 있는지
+export function barrierMax(p) {
+  return p.maxHp * PCFG.barrierMaxRatio;
+}
+
+// 체력 회복. 체력이 가득 차서 넘친 만큼은 보호막으로 바뀌어요(보호막 한도까지).
+// 반환: { hp: 실제 회복된 체력, barrier: 새로 생긴 보호막 }
+const healResult = { hp: 0, barrier: 0 };
+export function healPlayer(p, amount) {
+  const room = p.maxHp - p.hp;
+  const toHp = Math.min(room, amount);
+  p.hp += toHp;
+  const overflow = amount - toHp;
+  const toBarrier = Math.max(0, Math.min(overflow, barrierMax(p) - p.barrier));
+  p.barrier += toBarrier;
+  healResult.hp = toHp;
+  healResult.barrier = toBarrier;
+  return healResult;
 }
 
 export function currentSpeed(p) {
@@ -123,7 +144,12 @@ export function checkPlayerHits(game) {
     const e = nearby[i];
     // 겉모습보다 판정을 조금 작게(억울한 피격 줄이기)
     if (e.alive && circlesOverlap(p.x, p.y, p.r * 0.8, e.x, e.y, e.r * 0.85)) {
-      p.hp = Math.max(0, p.hp - e.damage);
+      // 보호막이 있으면 먼저 닳고, 남은 피해만 체력이 깎여요
+      let dmg = e.damage;
+      const absorbed = Math.min(p.barrier, dmg);
+      p.barrier -= absorbed;
+      dmg -= absorbed;
+      p.hp = Math.max(0, p.hp - dmg);
       p.invincibleTimer = PCFG.invincibleTime;
       p.hurtTimer = 0.4;
       return;

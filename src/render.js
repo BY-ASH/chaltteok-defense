@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { SKINS } from './skins/index.js';
 import { formatTime } from './level.js';
 import { cardText } from './upgrades.js';
+import { barrierMax } from './player.js';
 import { drawEnemy } from './enemyArt.js';
 import { inView } from './camera.js';
 
@@ -167,6 +168,17 @@ function drawPlayer(ctx, game) {
     walk: p.moving ? p.walkPhase : 0,
   });
   ctx.globalAlpha = 1;
+
+  // 보호막: 몸을 감싼 연한 파란 막(체력이 가득할 때 회복해서 얻은 것)
+  if (p.barrier > 0) {
+    ctx.strokeStyle = 'rgba(127, 196, 240, 0.75)';
+    ctx.fillStyle = 'rgba(168, 220, 240, 0.22)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y + 2, p.r * 1.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
 
   // 방어막
   if (p.shieldTimer > 0) {
@@ -422,6 +434,11 @@ function drawHud(ctx, game) {
   // 1줄: 체력(왼쪽) · 처치 수(가운데 오른쪽) · 일시정지(오른쪽)
   roundBar(ctx, 20, 30, 230, 24, p.hp / p.maxHp, 'rgba(255,255,255,0.8)', p.hp / p.maxHp > 0.3 ? '#ff9fb5' : '#ff7a8a');
   text(ctx, `${Math.ceil(p.hp)} / ${p.maxHp}`, 135, 42, 14, '#ffffff');
+  // 보호막: 체력바 아래에 파란 바
+  if (p.barrier > 0) {
+    roundBar(ctx, 20, 58, 230, 9, p.barrier / barrierMax(p), 'rgba(255,255,255,0.55)', '#7fc4f0');
+    text(ctx, `보호막 ${Math.ceil(p.barrier)}`, 258, 63, 12, '#5fa8e0', 'left');
+  }
   text(ctx, `처치 ${game.kills}`, W - 88, 36, 18, TEXT, 'right');
   text(ctx, `생존 ${formatTime(game.runTime)}`, W - 88, 58, 15, TEXT_SOFT, 'right');
 

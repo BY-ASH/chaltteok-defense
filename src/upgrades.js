@@ -1,6 +1,8 @@
 // 레벨업 강화 카드: 카드 3장 뽑기, 고른 카드 적용.
 // 숫자는 config.js 의 upgrades 항목에서 바꿔요.
 import { CONFIG } from './config.js';
+import { healPlayer } from './player.js';
+import { addText } from './effects.js';
 
 const U = CONFIG.upgrades;
 const IDS = Object.keys(U.list);
@@ -81,9 +83,12 @@ export function applyUpgrade(game, card) {
     case 'range':
       p.rangeMul += v / 100;
       break;
-    case 'heal':
-      p.hp = Math.min(p.maxHp, p.hp + (p.maxHp * v) / 100);
+    case 'heal': {
+      // 체력이 가득하면 넘친 만큼 보호막으로
+      const r = healPlayer(p, (p.maxHp * v) / 100);
+      if (r.barrier > 0) addText(game, p.x, p.y - p.r - 10, `보호막 +${Math.round(r.barrier)}`, '#5fa8e0');
       break;
+    }
     default:
       return;
   }

@@ -43,6 +43,7 @@ export const CONFIG = {
     invincibleTime: 0.8, // 맞은 뒤 무적 시간
     pickupRange: 26, // 아이템 획득 범위(몸 크기에 더해짐)
     mouseStopDistance: 4, // 마우스 목표 지점에 이만큼 가까우면 멈춤
+    barrierMaxRatio: 0.5, // 체력이 가득 찼을 때 회복하면 '보호막'으로 바뀜. 최대 체력의 이 비율까지 쌓임
   },
 
   // ---------------- 모바일 터치 ----------------

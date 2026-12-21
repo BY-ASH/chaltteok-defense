@@ -2,6 +2,7 @@
 import { CONFIG } from './config.js';
 import { circlesOverlap } from './collision.js';
 import { damageEnemy } from './enemies.js';
+import { healPlayer } from './player.js';
 import { addRing, addText } from './effects.js';
 
 const ICFG = CONFIG.items;
@@ -106,10 +107,14 @@ export function applyItem(game, typeId) {
     case 'slow': // 끈적한 조청: 곰팡이가 느려짐
       game.slowTimer = Math.max(game.slowTimer, t.duration);
       break;
-    case 'heal':
-      p.hp = Math.min(p.maxHp, p.hp + t.amount);
-      addText(game, p.x, p.y - p.r - 10, `+${t.amount}`, '#ff8fab');
+    case 'heal': {
+      // 체력이 가득하면 넘친 만큼 보호막으로
+      const r = healPlayer(p, t.amount);
+      if (r.hp > 0) addText(game, p.x, p.y - p.r - 10, `+${Math.round(r.hp)}`, '#ff8fab');
+      if (r.barrier > 0) addText(game, p.x, p.y - p.r - (r.hp > 0 ? 30 : 10), `보호막 +${Math.round(r.barrier)}`, '#5fa8e0');
+      if (r.hp <= 0 && r.barrier <= 0) addText(game, p.x, p.y - p.r - 10, '보호막 가득!', '#5fa8e0');
       return;
+    }
     default:
       return;
   }
