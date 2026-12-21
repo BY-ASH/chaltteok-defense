@@ -11,6 +11,7 @@ const BEANS = [
 
 export default {
   id: 'pattteok',
+  unlock: 10, // 이 스테이지를 클리어하면 열려요(0 = 처음부터)
   name: '팥떡',
   description: '팥알이 콕콕 박힌 분홍 떡',
 

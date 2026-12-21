@@ -7,6 +7,8 @@ import { addPop, addRing, addText } from './effects.js';
 import { spawnGem } from './xp.js';
 import { sfx } from './audio.js';
 import { inView } from './camera.js';
+import { vibrate } from './haptics.js';
+import { current, decadeOf } from './stage.js';
 
 const TYPES = CONFIG.enemies;
 const TYPE_IDS = Object.keys(TYPES).filter((id) => !TYPES[id].isBoss); // 일반 곰팡이(보스 제외)
@@ -129,7 +131,7 @@ export function spawnBoss(game, kind = 'stage') {
   e.y = Math.max(t.radius, game.cam.y - t.radius - 30);
   e.vx = e.vy = 0;
   e.speed = t.speed;
-  const grow = mini ? 1 + BOSS.hpPerMini * game.miniIndex : 1; // 작은 왕곰팡이는 나올 때마다 조금씩 단단해져요
+  const grow = (mini ? 1 + BOSS.hpPerMini * game.miniIndex : 1) * BOSS.hpByDecade[decadeOf(current.stage)]; // 작은 왕곰팡이는 나올 때마다 조금씩 단단해져요
   e.maxHp = e.hp = t.hp * grow * enemyHpMultiplier(0, game.level);
   e.damage = t.damage * enemyDamageMultiplier(game.level);
   e.flash = 0;
@@ -146,6 +148,7 @@ export function spawnBoss(game, kind = 'stage') {
   else game.stageBossSpawned = true;
   showBanner(game, mini ? '작은 왕곰팡이 등장!' : '스테이지 보스 등장!!', mini ? '#3f9b8f' : '#c0507a');
   sfx('bossAppear');
+  vibrate(mini ? [50, 40, 80] : [80, 50, 120, 50, 160]);
   addRing(game, e.x, e.y, mini ? 120 : 160, t.color);
   return e;
 }
@@ -323,6 +326,7 @@ export function damageEnemy(game, e, amount) {
   if (pl) {
     if (pl.crit > 0 && Math.random() < pl.crit) amount *= pl.critMul; // 치명타(기본 2배)
     if (pl.bigMul !== 1 && (e.boss || e.r >= 18)) amount *= pl.bigMul; // 곰팡이 사냥꾼
+    if (pl.spicyTimer > 0) amount *= CONFIG.items.types.tteokbokki.damageMul; // 떡볶이 매운맛
   }
   e.hp -= amount;
   e.flash = 0.08;

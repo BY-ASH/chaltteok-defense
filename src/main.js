@@ -11,12 +11,18 @@ import {
 } from './enemies.js';
 import { makeBullet, updateWeapons, updateBullets } from './weapons/index.js';
 import { updateItems } from './items.js';
-import { updateEffects, addText } from './effects.js';
+import { updateEffects, addText, addSpark } from './effects.js';
 import { createGemPool, updateGems, xpNeeded, levelUpEffects } from './xp.js';
 import { rollChoices, rollSkillChoices, rollSpecialChoices, applyUpgrade } from './upgrades.js';
 import { updateSkills, useSkill } from './skills/index.js';
 import { current, setStage, miniBossLevels } from './stage.js';
-import { buyGear } from './meta.js';
+import {
+  buyGear, sellGear, resetGear, starsFor, starsOf, pointsLeft, isStageOpen, skinOpen, dishOpen, DISHES, totalGearLevels,
+} from './meta.js';
+import { decadeOf } from './stage.js';
+import { STAGES_LAYOUT, drawStageSelect } from './stageUi.js';
+import { SETTINGS_LAYOUT, drawSettings } from './settingsUi.js';
+import { haptics, setVibOn, vibSupported, vibrate } from './haptics.js';
 import { GEAR_LAYOUT, CLEAR_LAYOUT, drawGear, drawClear } from './gearUi.js';
 import {
   drawGame, drawTitle, TITLE_LAYOUT, HUD_LAYOUT, PAUSE_LAYOUT, GAMEOVER_LAYOUT, LEVELUP_LAYOUT, SKILL_LAYOUT,
@@ -26,6 +32,7 @@ import { GUIDE_LAYOUT, GUIDE_PAGES } from './guideUi.js';
 import { audio, setMusic, setMusicOn, setSfxOn, sfx } from './audio.js';
 import {
   loadBestLevel, saveBestLevel, loadBestTime, saveBestTime, loadSkinId, saveSkinId, loadMeta, saveMeta,
+  exportCode, importCode, requestPersist, loadShowGear, saveShowGear, loadTutorialDone, saveTutorialDone,
 } from './storage.js';
 
 const { width: MW, height: MH } = CONFIG.map; // 맵(넓은 떡판) 크기
@@ -65,7 +72,7 @@ const input = new Input(canvas);
 
 // ---------------- 게임 상태 ----------------
 const game = {
-  state: 'title', // title | play | levelup | paused | clear | gear | gameover
+  state: 'title', // title | stages | settings | play | levelup | paused | clear | gear | gameover
   time: 0, // 프로그램이 켜진 뒤 흐른 시간(애니메이션용)
   runTime: 0, // 이번 판에서 살아남은 시간(난이도·기록용)
   level: 1, // 경험치 레벨
@@ -92,6 +99,16 @@ const game = {
   clearInfo: null, // 클리어 화면에 보여줄 내용
   gearFrom: 'title', // 장비 화면에서 돌아갈 곳
   gearFlash: null,
+  stagePage: 0, // 스테이지 고르기 화면에서 보고 있는 쪽(10스테이지씩)
+  settingsFrom: 'title', // 설정 화면에서 돌아갈 곳
+  toast: null, // 잠깐 뜨는 안내 { text, t }
+  resetArm: 0, // 장비 전체 초기화를 한 번 눌렀을 때 남은 확인 시간
+  showGear: loadShowGear(), // 장비를 떡에게 입혀서 보여줄지
+  dishIndex: 0, // 오늘의 떡 요리 고르기
+  hits: 0, // 이번 판에서 맞은 횟수(별점 ★3 기준)
+  hint: null, // 첫 플레이 안내 말풍선 { text, t }
+  hintStep: 0,
+  tutorialDone: loadTutorialDone(),
   banner: null, // 화면 가운데 큰 안내 글자 { text, color, t }
   player: createPlayer(null),
   enemies: new Pool(makeEnemy, PERF.enemyPoolSize),
@@ -114,10 +131,24 @@ const game = {
 };
 
 game.stage = Math.max(1, Math.min(Math.min(CONFIG.stage.count, game.meta.cleared + 1), game.meta.stage));
+game.dishIndex = Math.max(0, DISHES.findIndex((d) => d.id === game.meta.dish));
+if (!skinOpen(game.meta, SKINS[game.skinIndex])) game.skinIndex = 0; // 봉인된 떡이 저장돼 있으면 기본 떡으로
+requestPersist(); // 브라우저에게 저장 공간을 지우지 말아 달라고 부탁
+saveMeta(game.meta); // 본 저장과 백업 저장을 맞춰 둬요
+
+// 지금 고른 요리(봉인이 안 풀렸으면 없음)
+function activeDish() {
+  const d = DISHES[game.dishIndex];
+  return d && dishOpen(game.meta, d) ? d : null;
+}
 
 function startRun() {
   setStage(game.stage);
-  game.player = createPlayer(game.meta);
+  game.player = createPlayer(game.meta, activeDish());
+  game.hits = 0;
+  game.hint = null;
+  game.hintStep = 0;
+  game.meta.dish = DISHES[game.dishIndex].id;
   game.enemies.clear();
   game.bullets.clear();
   game.gems.clear();
@@ -175,7 +206,16 @@ function changeStage(step) {
 
 function changeSkin(step) {
   game.skinIndex = (game.skinIndex + step + SKINS.length) % SKINS.length;
-  saveSkinId(SKINS[game.skinIndex].id);
+  const sk = SKINS[game.skinIndex];
+  if (skinOpen(game.meta, sk)) saveSkinId(sk.id); // 봉인된 떡은 구경만 하고 저장하진 않아요
+}
+
+function changeDish(step) {
+  game.dishIndex = (game.dishIndex + step + DISHES.length) % DISHES.length;
+}
+
+function say(text, secs = 2.6) {
+  game.toast = { text, t: secs };
 }
 
 function hitCircle(p, c) {
@@ -213,34 +253,17 @@ function updateGuide() {
   }
 }
 
-// 소리 켜기/끄기 버튼(타이틀·일시정지 화면). 누르면 true
-function handleAudioClicks(L) {
-  let hit = false;
-  for (const c of input.clicks) {
-    if (hitRect(c, L.music)) {
-      setMusicOn(!audio.musicOn);
-      hit = true;
-    } else if (hitRect(c, L.sfx)) {
-      setSfxOn(!audio.sfxOn);
-      sfx('click');
-      hit = true;
-    }
-  }
-  return hit;
-}
-
 // 상황에 맞는 음악 고르기: 보스가 있으면 긴장되는 곡, 일시정지·카드 선택 중엔 작게, 게임오버엔 조용히
 function updateMusic() {
   const s = game.state;
   if (s === 'gameover') setMusic(null);
   else if (s === 'play' || s === 'levelup' || s === 'paused') {
     setMusic(game.boss && game.boss.alive ? 'boss' : 'main', s !== 'play');
-  } else setMusic('main', s === 'gear' || s === 'clear');
+  } else setMusic('main', s === 'gear' || s === 'clear' || s === 'settings' || s === 'stages');
 }
 
 function updateTitle() {
   if (input.clicks.length) sfx('click');
-  if (handleAudioClicks(TITLE_LAYOUT)) return;
   if (game.guide) {
     updateGuide();
     return;
@@ -255,17 +278,122 @@ function updateTitle() {
     else if (hitCircle(c, TITLE_LAYOUT.next)) changeSkin(1);
     else if (hitCircle(c, TITLE_LAYOUT.stagePrev)) changeStage(-1);
     else if (hitCircle(c, TITLE_LAYOUT.stageNext)) changeStage(1);
-    else if (hitRect(c, TITLE_LAYOUT.stageJump)) game.stage = maxStage(); // 가운데를 누르면 가장 높은 스테이지로
+    else if (hitRect(c, TITLE_LAYOUT.stageJump)) openStages();
+    else if (hitCircle(c, TITLE_LAYOUT.dishPrev)) changeDish(-1);
+    else if (hitCircle(c, TITLE_LAYOUT.dishNext)) changeDish(1);
+    else if (hitRect(c, TITLE_LAYOUT.dish)) changeDish(1);
+    else if (hitRect(c, TITLE_LAYOUT.settings)) openSettings('title');
     else if (hitRect(c, TITLE_LAYOUT.gear)) openGear('title');
     else if (hitRect(c, TITLE_LAYOUT.start)) start = true;
     else if (hitRect(c, TITLE_LAYOUT.story)) game.guide = { kind: 'story', page: 0 };
     else if (hitRect(c, TITLE_LAYOUT.quick)) game.guide = { kind: 'quick', page: 0 };
     else if (hitRect(c, TITLE_LAYOUT.manual)) game.guide = { kind: 'manual', page: 0 };
   }
-  if (game.guide || game.state === 'gear') return; // 방금 설명서·장비 화면을 열었으면 이번 프레임엔 시작하지 않아요
+  if (game.guide || game.state !== 'title') return; // 방금 다른 화면을 열었으면 이번 프레임엔 시작하지 않아요
   if (start) {
+    const sk = SKINS[game.skinIndex];
+    if (!skinOpen(game.meta, sk)) { // 봉인된 떡으로는 시작할 수 없어요
+      say(`아직 봉인된 떡이에요! 스테이지 ${sk.unlock}을 클리어하면 열려요`);
+      return;
+    }
     if (input.usingTouch) enterFullscreen();
     startRun();
+  }
+}
+
+function openStages() {
+  game.stagePage = decadeOf(game.stage);
+  game.state = 'stages';
+  input.cancelPointer();
+}
+
+function updateStages() {
+  let back = input.wasPressed('Escape');
+  if (input.wasPressed('ArrowLeft', 'KeyA')) game.stagePage = Math.max(0, game.stagePage - 1);
+  if (input.wasPressed('ArrowRight', 'KeyD')) game.stagePage = Math.min(9, game.stagePage + 1);
+  for (const c of input.clicks) {
+    if (hitCircle(c, STAGES_LAYOUT.prev)) game.stagePage = Math.max(0, game.stagePage - 1);
+    else if (hitCircle(c, STAGES_LAYOUT.next)) game.stagePage = Math.min(9, game.stagePage + 1);
+    else if (hitRect(c, STAGES_LAYOUT.back)) back = true;
+    else {
+      for (const cell of STAGES_LAYOUT.cells) {
+        if (!hitRect(c, cell)) continue;
+        const n = game.stagePage * 10 + cell.n + 1;
+        if (isStageOpen(game.meta, n)) {
+          game.stage = n;
+          back = true;
+        }
+      }
+    }
+  }
+  if (back) {
+    input.cancelPointer();
+    game.state = 'title';
+  }
+}
+
+function openSettings(from) {
+  game.settingsFrom = from;
+  game.state = 'settings';
+  input.cancelPointer();
+}
+
+// 백업 코드 복사(클립보드가 안 되면 코드를 띄워서 직접 복사)
+async function copyBackupCode() {
+  const code = exportCode(game.meta);
+  try {
+    await navigator.clipboard.writeText(code);
+    say('백업 코드를 복사했어요! 메모장이나 카톡 "나에게"에 붙여 두세요', 3.5);
+  } catch {
+    window.prompt('아래 코드를 전부 선택해서 복사해 두세요', code);
+    say('백업 코드를 확인했어요', 2.5);
+  }
+}
+
+// 백업 코드로 기록 되살리기
+function restoreBackupCode() {
+  const code = window.prompt('복사해 둔 백업 코드를 붙여 넣어 주세요');
+  if (code === null) return;
+  const m = importCode(code);
+  if (!m) {
+    say('코드가 올바르지 않아요. 처음부터 끝까지 복사했는지 확인해 주세요', 3.5);
+    return;
+  }
+  const ok = window.confirm(`이 코드로 기록을 바꿀까요?\n클리어 ${m.cleared}스테이지 · 장비 ${totalGearLevels(m)}레벨\n지금 기록은 사라져요.`);
+  if (!ok) return;
+  Object.assign(game.meta, m);
+  saveMeta(game.meta);
+  game.stage = Math.max(1, Math.min(game.meta.cleared + 1, game.meta.stage));
+  game.dishIndex = Math.max(0, DISHES.findIndex((d) => d.id === game.meta.dish));
+  if (!skinOpen(game.meta, SKINS[game.skinIndex])) game.skinIndex = 0;
+  say('기록을 되살렸어요!', 3);
+}
+
+function updateSettings() {
+  const L = SETTINGS_LAYOUT;
+  let back = input.wasPressed('Escape');
+  for (const c of input.clicks) {
+    if (hitRect(c, L.back)) back = true;
+    else if (hitRect(c, L.music)) setMusicOn(!audio.musicOn);
+    else if (hitRect(c, L.sfx)) {
+      setSfxOn(!audio.sfxOn);
+      sfx('click');
+    } else if (hitRect(c, L.vib)) {
+      if (vibSupported()) setVibOn(!haptics.on);
+      else say('이 기기는 진동을 지원하지 않아요');
+    } else if (hitRect(c, L.wear)) {
+      game.showGear = !game.showGear;
+      saveShowGear(game.showGear);
+    } else if (hitRect(c, L.tutorial)) {
+      game.tutorialDone = false;
+      saveTutorialDone(false);
+      say('다음 판 처음에 안내가 다시 나와요');
+    } else if (hitRect(c, L.exportBtn)) copyBackupCode();
+    else if (hitRect(c, L.importBtn)) restoreBackupCode();
+  }
+  if (back) {
+    input.cancelPointer();
+    game.state = game.settingsFrom === 'paused' ? 'paused' : 'title';
   }
 }
 
@@ -320,6 +448,10 @@ function updatePlay(dt) {
   handleSkillInput();
   game.runTime += dt;
   checkStageEvents();
+  updateHints(dt);
+  if (game.player.spicyTimer > 0 && Math.random() < dt * 12) {
+    addSpark(game, game.player.x + (Math.random() - 0.5) * 40, game.player.y - 10, '#ff8a5c', 1, 70, 3.5, 0.5);
+  }
   if (game.banner && (game.banner.t -= dt) <= 0) game.banner = null;
   updatePlayer(game, dt, input);
   updateCamera(game.cam, game.player, dt);
@@ -344,6 +476,8 @@ function updatePlay(dt) {
 
   if (game.player.hp <= 0) {
     recordProgress();
+    endTutorial();
+    vibrate(220);
     game.state = 'gameover';
     sfx('gameover');
     return;
@@ -378,26 +512,63 @@ function checkStageEvents() {
   }
 }
 
-// 스테이지 클리어: 처음이면 포인트 지급·기록 저장 → 클리어 화면
+// 스테이지 클리어: 별(1~3) 계산 → 별이 늘면 포인트 차액 지급 → 새로 열린 스킨·요리 안내 → 클리어 화면
 function finishStage() {
   const m = game.meta;
-  const first = game.stage > m.cleared;
-  const gained = first ? CONFIG.stage.pointsPerClear : 0;
-  if (first) {
-    m.cleared = game.stage;
-    m.points += gained;
-  }
-  const ending = game.stage >= CONFIG.stage.count;
-  m.stage = ending ? game.stage : Math.min(CONFIG.stage.count, game.stage + 1);
+  const stage = game.stage;
+  const d = decadeOf(stage);
+  const stars = starsFor(stage, game.runTime, game.hits);
+  const oldStars = starsOf(m, stage);
+  const before = pointsLeft(m);
+  const openedBefore = m.cleared;
+  if (stars > oldStars) m.stars[stage] = stars;
+  m.cleared = Math.max(m.cleared, stage);
+  const gained = pointsLeft(m) - before;
+  const ending = stage >= CONFIG.stage.count;
+  m.stage = ending ? stage : Math.min(CONFIG.stage.count, stage + 1);
   saveMeta(m);
   recordProgress();
   clearAllEnemies(game);
+  // 이번에 새로 열린 스킨·요리
+  const unlocks = [];
+  for (const sk of SKINS) if (sk.unlock > openedBefore && sk.unlock <= m.cleared) unlocks.push(`새 떡이 열렸어요: ${sk.name}!`);
+  for (const dish of DISHES) if (dish.unlock > openedBefore && dish.unlock <= m.cleared) unlocks.push(`새 요리가 열렸어요: ${dish.name}!`);
   game.clearInfo = {
-    stage: game.stage, first, gained, ending, level: game.level, time: game.runTime, kills: game.kills,
+    stage, stars, oldStars, gained, ending, level: game.level, time: game.runTime, kills: game.kills, hits: game.hits,
+    parTime: CONFIG.stage.parTime[d], parHits: CONFIG.stage.parHits[d], unlocks, t0: game.time,
   };
+  endTutorial();
   sfx('levelup');
+  vibrate([60, 60, 60, 60, 160]);
   game.state = 'clear';
   input.cancelPointer();
+}
+
+// 첫 플레이 안내는 한 판을 마치면 끝나요
+function endTutorial() {
+  game.hint = null;
+  if (!game.tutorialDone) {
+    game.tutorialDone = true;
+    saveTutorialDone(true);
+  }
+}
+
+// 첫 플레이 안내 말풍선(처음 한 판 동안만): 움직이기 → 경험치 → 스킬 버튼
+function updateHints(dt) {
+  if (game.hint && (game.hint.t -= dt) <= 0) game.hint = null;
+  if (game.tutorialDone) return;
+  const t = game.runTime;
+  const show = (text, secs) => {
+    game.hint = { text, t: secs };
+    game.hintStep++;
+  };
+  if (game.hintStep === 0 && t > 0.8) {
+    show(input.usingTouch ? '화면 아래를 누른 채 끌면 움직여요 (톡 터치하면 그곳으로)' : '방향키 · WASD · 마우스로 움직여요', 6);
+  } else if (game.hintStep === 1 && t > 10) {
+    show('곰팡이를 잡으면 구슬이 나와요. 먹으면 레벨업!', 5);
+  } else if (game.hintStep === 2 && game.player.skills.length > 0) {
+    show(input.usingTouch ? '화면 아래 둥근 버튼으로 스킬을 써요!' : '1 · 2 · 3 · 4 키로 스킬을 써요!', 6);
+  }
 }
 
 function openGear(from) {
@@ -488,6 +659,11 @@ function updateClear() {
   let toTitle = input.wasPressed('Escape');
   for (const c of input.clicks) {
     if (!info.ending && hitRect(c, CLEAR_LAYOUT.next)) next = true;
+    else if (info.stars < 3 && hitRect(c, CLEAR_LAYOUT.retry)) {
+      game.stage = info.stage;
+      startRun();
+      return;
+    }
     else if (hitRect(c, CLEAR_LAYOUT.gear)) {
       openGear('clear');
       return;
@@ -503,21 +679,43 @@ function updateClear() {
   }
 }
 
-// 떡 장비 강화 화면: 포인트로 +1
+// 떡 장비 강화 화면: 포인트로 + / −, 전체 초기화, 장비 입히기 켜기/끄기
 function updateGear(dt) {
   if (game.gearFlash) game.gearFlash.t -= dt;
+  if (game.resetArm > 0) game.resetArm -= dt;
   let back = input.wasPressed('Escape');
   for (const c of input.clicks) {
     if (hitRect(c, GEAR_LAYOUT.back)) {
       back = true;
       continue;
     }
+    if (hitRect(c, GEAR_LAYOUT.wear)) {
+      game.showGear = !game.showGear;
+      saveShowGear(game.showGear);
+      continue;
+    }
+    if (hitRect(c, GEAR_LAYOUT.reset)) {
+      if (game.resetArm > 0) { // 두 번째 누름: 전부 되돌리기
+        resetGear(game.meta);
+        game.resetArm = 0;
+        sfx('card');
+      } else {
+        game.resetArm = 3;
+      }
+      continue;
+    }
+    game.resetArm = 0;
     for (const row of GEAR_LAYOUT.rows) {
       if (hitRect(c, row.buy)) {
         if (buyGear(game.meta, row.id)) {
           sfx('card');
           game.gearFlash = { id: row.id, t: 0.35 };
         } else sfx('click');
+      } else if (hitRect(c, row.sell)) {
+        if (sellGear(game.meta, row.id)) {
+          sfx('click');
+          game.gearFlash = { id: row.id, t: 0.35 };
+        }
       }
     }
   }
@@ -529,12 +727,15 @@ function updateGear(dt) {
 
 function updatePaused() {
   if (input.clicks.length) sfx('click');
-  if (handleAudioClicks(PAUSE_LAYOUT)) return;
   let resume = input.wasPressed('KeyP');
   let toTitle = input.wasPressed('Escape');
   for (const c of input.clicks) {
     if (hitRect(c, PAUSE_LAYOUT.resume)) resume = true;
     else if (hitRect(c, PAUSE_LAYOUT.title)) toTitle = true;
+    else if (hitRect(c, PAUSE_LAYOUT.settings)) {
+      openSettings('paused');
+      return;
+    }
   }
   if (resume || toTitle) input.cancelPointer();
   if (resume) {
@@ -596,17 +797,22 @@ function frame(now) {
     case 'levelup': updateLevelUp(dt); break;
     case 'paused': updatePaused(); break;
     case 'clear': updateClear(); break;
+    case 'stages': updateStages(); break;
+    case 'settings': updateSettings(); break;
     case 'gear': updateGear(dt); break;
     case 'gameover': updateGameOver(); break;
     default: break;
   }
   if (game.state === 'play' || game.state === 'gameover') updateEffects(game, dt);
+  if (game.toast && (game.toast.t -= dt) <= 0) game.toast = null;
   updateMusic();
 
   // 게임 좌표(540×960) → 캔버스 픽셀
   ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
   if (game.state === 'title') drawTitle(ctx, game);
   else if (game.state === 'gear') drawGear(ctx, game);
+  else if (game.state === 'stages') drawStageSelect(ctx, game);
+  else if (game.state === 'settings') drawSettings(ctx, game);
   else {
     drawGame(ctx, game);
     if (game.state === 'clear') drawClear(ctx, game);
@@ -620,3 +826,5 @@ requestAnimationFrame(frame);
 
 // 개발 중 확인용(브라우저 콘솔에서 game 으로 상태를 볼 수 있어요)
 window.game = game;
+// 개발 중 시험용: 화면 없이 게임 규칙만 한 걸음씩 돌려 볼 수 있어요(예: __dbg.step(1/60))
+window.__dbg = { startRun, step: (dt) => updatePlay(dt), chooseCard, levelUpStep: (dt) => updateLevelUp(dt), finishStage };

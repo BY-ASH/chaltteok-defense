@@ -72,8 +72,8 @@ export const CONFIG = {
       name: '떡꼬치',
       desc: '가까운 곰팡이에게 알갱이 발사',
       color: '#ffb4a2',
-      damage: [10, 12, 14, 17, 20],
-      interval: [0.42, 0.4, 0.38, 0.36, 0.33], // 발사 간격(작을수록 빠름)
+      damage: [8, 10, 11, 14, 16],
+      interval: [0.29, 0.28, 0.27, 0.25, 0.23], // 발사 간격(작을수록 빠름)
       projectiles: [1, 1, 1, 2, 2], // 한 번에 쏘는 수
       spreadAngle: 0.18, // 여러 개일 때 사이 각도(라디안)
       range: 420, // 이 거리 안의 적만 조준
@@ -262,25 +262,26 @@ export const CONFIG = {
   },
 
   // ---------------- 스테이지(한 판 = 스테이지 N, 레벨 1부터 상한까지) ----------------
-  //  스테이지는 100개. 구간마다 레벨 상한이 달라요. 상한 레벨에 도달하면 스테이지 보스가 나오고,
+  //  스테이지는 100개. 10스테이지마다 레벨 상한이 10씩 올라요. 상한 레벨에 도달하면 스테이지 보스가 나오고,
   //  보스를 쓰러뜨리면 스테이지 클리어(처음 클리어하면 포인트 지급).
   //  상한 레벨이 되기 전이라도 timeLimit 초가 지나면 스테이지 보스가 강제로 나와요.
   //  레벨 10, 20, … 마다 작은 왕곰팡이가 나오고, 쓰러뜨리면 '특수 강화 카드'를 줘요.
   stage: {
     count: 100,
-    // upTo: 이 스테이지까지, maxLevel: 레벨 상한, xpMul: [구간 처음, 구간 끝] 스테이지의 필요 경험치 배율(걸리는 시간 조절)
-    tiers: [
-      { upTo: 30, maxLevel: 30, xpMul: [0.3, 0.45] },
-      { upTo: 70, maxLevel: 50, xpMul: [0.27, 0.55] },
-      { upTo: 100, maxLevel: 100, xpMul: [0.25, 0.38] },
-    ],
+    levelStep: 10, // 스테이지 10개마다 레벨 상한이 이만큼 올라요(1~10 → Lv10, 11~20 → Lv20, … 91~100 → Lv100)
+    // 10스테이지 묶음마다 필요 경험치 배율(걸리는 시간 조절). 1~10, 11~20, … 91~100 순서
+    xpMul: [1.7, 0.6, 0.43, 0.34, 0.31, 0.3, 0.36, 0.4, 0.42, 0.42],
     timeLimit: 600, // 10분(초)
     miniBossEvery: 10, // 이 레벨마다 작은 왕곰팡이
     // 스테이지가 올라갈 때마다 곰팡이가 강해지는 정도(스테이지 1은 ×1)
     hpPerStage: 0.04,
     speedPerStage: 0.003,
     damagePerStage: 0.012,
-    pointsPerClear: 5, // 처음 클리어할 때 받는 포인트
+    // 별점(3점 만점): ★1 클리어, ★2 기준 시간 안에 클리어, ★3 기준 시간 안 + 맞은 횟수가 기준 이하
+    //  포인트는 별 수에 따라 [0개, 1개, 2개, 3개]일 때 이만큼. 별이 늘면 늘어난 만큼의 차액을 받아요.
+    starPoints: [0, 5, 6, 8],
+    parTime: [220, 270, 330, 370, 400, 400, 480, 540, 570, 580], // 10스테이지 묶음마다 ★2 기준 시간(초)
+    parHits: [10, 12, 14, 16, 18, 20, 22, 24, 26, 28], // ★3 기준 맞은 횟수
   },
 
   // ---------------- 적 등장 규칙 ----------------
@@ -302,6 +303,8 @@ export const CONFIG = {
   // ---------------- 보스(왕곰팡이) ----------------
   //  작은 왕곰팡이: 레벨 10마다 / 스테이지 보스(왕곰팡이): 상한 레벨(또는 10분)에 등장. 체력 수치는 enemies.miniboss / enemies.boss.
   boss: {
+    // 10스테이지 묶음마다 보스 체력 배율(낮은 스테이지의 보스는 약하게)
+    hpByDecade: [0.45, 0.55, 0.65, 0.75, 0.85, 0.95, 1, 1.05, 1.1, 1.15],
     hpPerMini: 0.12, // 작은 왕곰팡이가 한 스테이지에서 나올 때마다 체력 +12%
     bannerTime: 3, // 등장·처치 안내 글자 시간
     spawnSlow: 1.6, // 보스가 있는 동안 일반 곰팡이 등장 간격 배율(1보다 크면 덜 나옴)
@@ -347,14 +350,16 @@ export const CONFIG = {
     bottomMargin: 120,
     // weight: 나올 확률 비율(클수록 자주), duration: 효과 시간(초)
     types: {
-      bomb: { name: '폭탄', weight: 2, color: '#ffb4a2', radius: 190, damage: 999 },
-      ice: { name: '얼음', weight: 2, color: '#a8dcf0', duration: 3 },
-      shield: { name: '방어막', weight: 2, color: '#ffe08a', duration: 5 },
-      speed: { name: '속도', weight: 2, color: '#b5ead7', duration: 5, multiplier: 1.6 },
-      heal: { name: '회복', weight: 2, color: '#ffc4d6', amount: 30 },
-      rapid: { name: '연사', weight: 2, color: '#f9bd7d', duration: 6, fireRateMultiplier: 2.2 },
-      multi: { name: '세 갈래', weight: 2, color: '#d6c3f2', duration: 6, extraProjectiles: 2 },
-      slow: { name: '조청', weight: 2, color: '#e3b77f', duration: 5, enemySpeedMultiplier: 0.45 },
+      bomb: { name: '떡 폭탄', weight: 2, color: '#ffb4a2', radius: 190, damage: 999 },
+      ice: { name: '얼음 동동', weight: 2, color: '#a8dcf0', duration: 3 },
+      shield: { name: '시루 방패', weight: 2, color: '#ffe08a', duration: 5 },
+      speed: { name: '바람 신발', weight: 2, color: '#b5ead7', duration: 5, multiplier: 1.6 },
+      heal: { name: '꿀 간식', weight: 2, color: '#ffc4d6', amount: 30 },
+      rapid: { name: '쫀득 연사', weight: 2, color: '#f9bd7d', duration: 6, fireRateMultiplier: 2.2 },
+      multi: { name: '꼬치 세 갈래', weight: 2, color: '#d6c3f2', duration: 6, extraProjectiles: 2 },
+      slow: { name: '조청 늪', weight: 2, color: '#e3b77f', duration: 5, enemySpeedMultiplier: 0.45 },
+      magnet: { name: '자석', weight: 2, color: '#ff9fb5', range: 700 }, // 주변 경험치 구슬을 전부 끌어당겨요
+      tteokbokki: { name: '떡볶이', weight: 2, color: '#ff7a59', duration: 8, healPct: 15, damageMul: 1.3 }, // 체력 회복 + 매운맛(공격 세짐)
     },
   },
 
@@ -372,10 +377,10 @@ export const CONFIG = {
       name: '꽃잎 회오리',
       desc: '꽃잎이 휘몰아쳐 곰팡이를 밀어내며 때려요',
       color: '#ffb4c8',
-      cooldown: 20,
-      duration: 4.5,
+      cooldown: 17,
+      duration: 4,
       radius: 150, // 회오리 크기
-      damage: 14, // 한 번 틱당 피해
+      damage: 10, // 한 번 틱당 피해
       tick: 0.3,
       push: 260, // 곰팡이를 밀어내는 속도
       petals: 8, // 꽃잎 수
@@ -386,9 +391,9 @@ export const CONFIG = {
       name: '시간 멈춤',
       desc: '곰팡이가 얼어붙고 떡은 더 빨리 공격해요',
       color: '#a8dcf0',
-      cooldown: 32,
-      duration: 4,
-      haste: 1.6, // 멈춘 동안 공격 속도 배율
+      cooldown: 27,
+      duration: 3,
+      haste: 1.5, // 멈춘 동안 공격 속도 배율
     },
 
     // 떡메치기: 커다란 떡메로 땅을 세 번 내리쳐요. 충격파가 퍼지며 주변을 크게 때려요(보스에게도 효과)
@@ -396,12 +401,12 @@ export const CONFIG = {
       name: '떡메치기',
       desc: '떡메로 땅을 내리쳐 큰 충격파를 세 번 일으켜요',
       color: '#c9a27e',
-      cooldown: 26,
+      cooldown: 22,
       duration: 1.3, // 연타가 이어지는 시간(충격파 3번 + 퍼지는 모습)
       hits: 3, // 충격파 횟수
       radius: 270, // 충격파가 퍼지는 거리
-      damage: 60, // 한 번당 피해
-      stun: 0.9, // 맞은 곰팡이가 멈추는 시간
+      damage: 42, // 한 번당 피해
+      stun: 0.7, // 맞은 곰팡이가 멈추는 시간
     },
 
     // 거대 떡: 크게 부풀어 올라 부딪힌 곰팡이를 짓누르고, 그동안은 피해를 받지 않아요
@@ -409,11 +414,11 @@ export const CONFIG = {
       name: '거대 떡',
       desc: '크게 부풀어 부딪힌 곰팡이를 짓눌러요(피해 없음)',
       color: '#ffe08a',
-      cooldown: 36,
-      duration: 6,
+      cooldown: 31,
+      duration: 5,
       scale: 1.7, // 커지는 배율
       speedMul: 1.15,
-      slamDamage: 26, // 부딪힐 때 피해
+      slamDamage: 18, // 부딪힐 때 피해
       slamCooldown: 0.35, // 같은 곰팡이를 다시 짓누르기까지 시간
     },
 
@@ -422,11 +427,11 @@ export const CONFIG = {
       name: '불꽃놀이',
       desc: '불꽃을 쏘아 올려 곰팡이 위에서 펑펑 터뜨려요',
       color: '#ffb36b',
-      cooldown: 24,
+      cooldown: 20,
       duration: 1.8, // 불꽃을 쏘는 시간
       rockets: 9, // 불꽃 수
       radius: 95, // 터지는 크기
-      damage: 48,
+      damage: 34,
       flight: 0.35, // 날아가는 시간
     },
 
@@ -435,10 +440,10 @@ export const CONFIG = {
       name: '번개',
       desc: '곰팡이 여럿에게 번개가 연달아 내리꽂혀요',
       color: '#ffe45c',
-      cooldown: 22,
+      cooldown: 19,
       strikes: 8, // 번개 수
       interval: 0.11, // 번개 사이 시간
-      damage: 90,
+      damage: 63,
       chain: 70, // 맞은 곳 주변에 퍼지는 크기(피해 절반)
       stun: 0.5,
       range: 520, // 이 거리 안의 곰팡이를 노려요
@@ -449,11 +454,11 @@ export const CONFIG = {
       name: '별똥 소나기',
       desc: '떡 주위에 별똥별이 쏟아져 쾅쾅 터져요',
       color: '#ff8a5c',
-      cooldown: 28,
+      cooldown: 24,
       duration: 3.2, // 쏟아지는 시간
       interval: 0.17, // 별똥별 간격
       radius: 85, // 터지는 크기
-      damage: 55,
+      damage: 39,
       fall: 0.55, // 표시된 뒤 떨어지는 데 걸리는 시간
       spread: 340, // 떡 주위 이 거리 안에 떨어져요
     },
@@ -463,9 +468,9 @@ export const CONFIG = {
       name: '꿀 약',
       desc: '체력을 크게 채우고 잠깐 안전해져요',
       color: '#ffb0cc',
-      cooldown: 34,
+      cooldown: 29,
       duration: 1.6,
-      heal: 40, // 최대 체력의 % 회복
+      heal: 30, // 최대 체력의 % 회복
       safe: 1.0, // 잠깐 무적 시간
     },
 
@@ -474,11 +479,11 @@ export const CONFIG = {
       name: '꿀 소용돌이',
       desc: '곰팡이를 한곳으로 끌어모아 계속 때려요',
       color: '#b56cff',
-      cooldown: 30,
-      duration: 3.6,
+      cooldown: 26,
+      duration: 3.2,
       radius: 240,
       pull: 240, // 끌어당기는 속도
-      damage: 15,
+      damage: 10,
       tick: 0.3,
       range: 520, // 이 거리 안의 곰팡이 쪽에 만들어요
     },
@@ -488,11 +493,11 @@ export const CONFIG = {
       name: '서리 폭풍',
       desc: '차가운 바람으로 곰팡이를 꽁꽁 얼려요',
       color: '#8fdcff',
-      cooldown: 30,
+      cooldown: 26,
       duration: 0.9, // 바람이 퍼지는 시간
       radius: 320,
-      damage: 34,
-      freeze: 2.6, // 얼어붙는 시간
+      damage: 24,
+      freeze: 2, // 얼어붙는 시간
     },
   },
 
@@ -576,6 +581,32 @@ export const CONFIG = {
       { id: 'weapon', group: 'gear', name: '떡메 방망이', icon: 'weapon', color: '#c9a27e', per: 1, text: '공격 속도 +{v}%', unit: '%' },
     ],
   },
+
+  // ---------------- 스테이지 배경(10스테이지마다 바뀌는 떡 테마, 밝은 파스텔) ----------------
+  //  deco: 바닥에 흩뿌려지는 무늬 종류(themes.js 가 그려요)
+  themes: [
+    { name: '말랑마을 방앗간', deco: 'dot', bg: '#fbeee4', ink: '#f5ddd0', outside: '#ecd3c6', edge: '#e6c2b2', swatch: '#ffd9c7' },
+    { name: '팥고물 밭', deco: 'bean', bg: '#f7e4e1', ink: '#dcaaaa', outside: '#e8cbc8', edge: '#d9b0ad', swatch: '#f2bcbc' },
+    { name: '쑥 언덕', deco: 'leaf', bg: '#eaf3df', ink: '#bfd9a0', outside: '#d6e6c6', edge: '#b9d3a0', swatch: '#cfe8ad' },
+    { name: '콩가루 들판', deco: 'kinako', bg: '#fbf1d6', ink: '#ecd49a', outside: '#f0e1b8', edge: '#e3cd96', swatch: '#f6dfa0' },
+    { name: '송편 찜솥', deco: 'steam', bg: '#eaf4ec', ink: '#c6e0cc', outside: '#d9ebdd', edge: '#bcd9c3', swatch: '#cdebd3' },
+    { name: '꿀 시럽 호수', deco: 'wave', bg: '#fbe9c4', ink: '#f1cd86', outside: '#f2d9a3', edge: '#e6c27c', swatch: '#f6d27a' },
+    { name: '흑임자 숲', deco: 'seed', bg: '#ece7ee', ink: '#a79eb0', outside: '#d9d1de', edge: '#bdb2c6', swatch: '#c8bfd2' },
+    { name: '딸기 설기 정원', deco: 'flower', bg: '#fde6ec', ink: '#f2b0c2', outside: '#f3d0da', edge: '#e8b3c3', swatch: '#fbc4d2' },
+    { name: '무지개떡 언덕', deco: 'stripe', bg: '#fdf3e8', ink: '#f3e2d2', outside: '#f3e2d2', edge: '#e6c9b0', swatch: '#ffe0b8' },
+    { name: '별빛 떡나라', deco: 'star', bg: '#eceaf8', ink: '#c6c0ea', outside: '#dcd8f0', edge: '#b9b2e0', swatch: '#d4cff5' },
+  ],
+
+  // ---------------- 오늘의 떡 요리(스테이지를 시작하기 전에 고르는 도시락) ----------------
+  //  unlock: 이 스테이지를 클리어하면 열려요. 한 판 동안만 붙는 작은 효과예요.
+  dishes: [
+    { id: 'tteokguk', name: '떡국', unlock: 0, desc: '최대 체력 +25 · 보호막 15%', hp: 25, barrierPct: 15, color: '#fff3d6' },
+    { id: 'tteokbokki', name: '떡볶이', unlock: 3, desc: '공격력 +12% · 치명타 +5%', dmg: 12, crit: 5, color: '#ff8a6a' },
+    { id: 'kkultteok', name: '꿀떡', unlock: 10, desc: '경험치 +15%', xp: 15, color: '#f6d27a' },
+    { id: 'injeolmi', name: '인절미', unlock: 20, desc: '이동 속도 +8% · 획득 범위 +20', speedPct: 8, pickup: 20, color: '#e9c98d' },
+    { id: 'sirutteok', name: '시루떡', unlock: 35, desc: '받는 피해 -6% · 체력 회복 +0.3/초', armor: 6, regen: 0.3, color: '#e7a4a4' },
+    { id: 'yaksik', name: '약식', unlock: 50, desc: '체력 회복 +0.6/초 · 최대 체력 +10', regen: 0.6, hp: 10, color: '#a98a6c' },
+  ],
 
   // ---------------- 소리(직접 합성한 음악·효과음: 저작권 걱정 없음) ----------------
   //  음악과 효과음은 외부 파일 없이 브라우저가 코드로 만들어 내요. 각각 켜기/끄기가 있어요.

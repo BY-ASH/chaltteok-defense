@@ -10,6 +10,7 @@ const SPECKS = [
 
 export default {
   id: 'ssuktteok',
+  unlock: 5, // 이 스테이지를 클리어하면 열려요(0 = 처음부터)
   name: '쑥떡',
   description: '향긋한 연두색 떡',
 

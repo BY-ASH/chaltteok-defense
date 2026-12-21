@@ -3,6 +3,7 @@ import { drawTtokBody, drawTtokFace } from './common.js';
 
 export default {
   id: 'chaltteok',
+  unlock: 0, // 이 스테이지를 클리어하면 열려요(0 = 처음부터)
   name: '찰떡',
   description: '하얗고 말랑한 기본 떡',
 

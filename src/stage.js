@@ -4,27 +4,21 @@ import { CONFIG } from './config.js';
 
 const S = CONFIG.stage;
 
-export const current = { stage: 1, cap: 30, hpMul: 1, speedMul: 1, dmgMul: 1, xpMul: 1 };
+export const current = { stage: 1, cap: 10, hpMul: 1, speedMul: 1, dmgMul: 1, xpMul: 1 };
 
-// 스테이지가 속한 구간 정보 { tier, from, index }
-function tierOf(stage) {
-  let from = 1;
-  for (let i = 0; i < S.tiers.length; i++) {
-    const t = S.tiers[i];
-    if (stage <= t.upTo) return { tier: t, from, index: i };
-    from = t.upTo + 1;
-  }
-  const last = S.tiers[S.tiers.length - 1];
-  return { tier: last, from: last.upTo, index: S.tiers.length - 1 };
+// 10스테이지 묶음 번호(0부터). 1~10 → 0, 11~20 → 1 …
+export function decadeOf(stage) {
+  return Math.max(0, Math.min(S.count / 10 - 1, Math.floor((stage - 1) / 10)));
 }
 
-// 이 스테이지의 레벨 상한(30 / 50 / 100)
+// 이 스테이지의 레벨 상한(10 / 20 / … / 100)
 export function stageMaxLevel(stage) {
-  return tierOf(stage).tier.maxLevel;
+  return (decadeOf(stage) + 1) * S.levelStep;
 }
 
-// 작은 왕곰팡이가 나오는 레벨들(예: 상한 30 → [10, 20])
+// 작은 왕곰팡이가 나오는 레벨들(상한 10이면 5, 아니면 10마다: 상한 30 → [10, 20])
 export function miniBossLevels(cap) {
+  if (cap <= S.miniBossEvery) return [Math.floor(cap / 2)];
   const out = [];
   for (let l = S.miniBossEvery; l <= cap - S.miniBossEvery; l += S.miniBossEvery) out.push(l);
   return out;
@@ -33,15 +27,12 @@ export function miniBossLevels(cap) {
 // 이 스테이지로 설정(곰팡이 배율·경험치 배율·레벨 상한)
 export function setStage(stage) {
   const n = Math.max(1, Math.min(S.count, Math.floor(stage) || 1));
-  const { tier, from } = tierOf(n);
-  const span = Math.max(1, tier.upTo - from);
-  const k = (n - from) / span; // 구간 안에서 0 → 1
   current.stage = n;
-  current.cap = tier.maxLevel;
+  current.cap = stageMaxLevel(n);
   current.hpMul = 1 + S.hpPerStage * (n - 1);
   current.speedMul = 1 + S.speedPerStage * (n - 1);
   current.dmgMul = 1 + S.damagePerStage * (n - 1);
-  current.xpMul = tier.xpMul[0] + (tier.xpMul[1] - tier.xpMul[0]) * k;
+  current.xpMul = S.xpMul[decadeOf(n)];
   return current;
 }
 

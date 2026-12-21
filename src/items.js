@@ -112,6 +112,29 @@ export function applyItem(game, typeId) {
     case 'slow': // 끈적한 조청: 곰팡이가 느려짐
       game.slowTimer = Math.max(game.slowTimer, t.duration);
       break;
+    case 'magnet': { // 자석: 주변 경험치 구슬을 전부 끌어당겨요
+      const gems = game.gems.active;
+      const r2 = t.range * t.range;
+      for (let i = 0; i < gems.length; i++) {
+        const g = gems[i];
+        if (!g.alive) continue;
+        const dx = g.x - p.x;
+        const dy = g.y - p.y;
+        if (dx * dx + dy * dy <= r2) {
+          g.magnet = true;
+          g.pull = Math.max(g.pull, 0.5);
+        }
+      }
+      addRing(game, p.x, p.y, t.range * 0.6, t.color);
+      break;
+    }
+    case 'tteokbokki': { // 떡볶이: 체력을 조금 채우고 한동안 매운맛(공격이 세져요)
+      p.spicyTimer = Math.max(p.spicyTimer, t.duration);
+      const r = healPlayer(p, (p.maxHp * t.healPct) / 100);
+      if (r.hp > 0) addText(game, p.x, p.y - p.r - 30, `+${Math.round(r.hp)}`, '#ff8fab');
+      addRing(game, p.x, p.y, 110, t.color);
+      break;
+    }
     case 'heal': {
       // 체력이 가득하면 넘친 만큼 보호막으로
       const r = healPlayer(p, t.amount);

@@ -5,8 +5,10 @@
 import chaltteok from './chaltteok.js';
 import ssuktteok from './ssuktteok.js';
 import pattteok from './pattteok.js';
+import { NEW_SKINS } from './more.js';
 
-export const SKINS = [chaltteok, ssuktteok, pattteok];
+// 순서 = 시작 화면에서 넘기는 순서. unlock 은 '이 스테이지를 클리어하면 열려요'
+export const SKINS = [chaltteok, ssuktteok, pattteok, ...NEW_SKINS];
 
 export const DEFAULT_SKIN_ID = 'chaltteok';
 

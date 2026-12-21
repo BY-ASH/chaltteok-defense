@@ -72,7 +72,7 @@ export const QUICK = [
       { t: 'key', key: '멈춤', text: 'P 키 (Esc = 타이틀로)' },
       { t: 'key', key: '카드', text: '1 · 2 · 3 키 또는 클릭' },
       { t: 'gap', h: 10 },
-      { t: 'key', key: '소리', text: '시작·일시정지 화면에서 음악/효과음 켜기·끄기' },
+      { t: 'key', key: '설정', text: '시작·일시정지 화면의 설정에서 소리·진동 켜기/끄기' },
       { t: 'gap', h: 6 },
       { t: 'p', text: '공격은 모두 자동이에요. 움직이는 데만 집중하세요!', color: '#e0705a', bold: true },
     ],
@@ -135,7 +135,7 @@ export const MANUAL = [
     ],
   },
   {
-    title: '5. 맵 위의 아이템 8종',
+    title: '5. 맵 위의 아이템 10종',
     blocks: [
       { t: 'p', text: `맵에 나타났다가 약 ${C.items.lifeTime}초 뒤 사라져요. 가까이 가서 먹으세요!`, size: 16 },
       { t: 'row', icon: { k: 'item', id: 'bomb' }, title: I.bomb.name, text: '주변 곰팡이를 한 번에 처치(왕곰팡이는 일부만)', compact: true },
@@ -146,6 +146,8 @@ export const MANUAL = [
       { t: 'row', icon: { k: 'item', id: 'rapid' }, title: I.rapid.name, text: `${I.rapid.duration}초 동안 공격이 빨라져요`, compact: true },
       { t: 'row', icon: { k: 'item', id: 'multi' }, title: I.multi.name, text: `${I.multi.duration}초 동안 떡꼬치 발사체 +${I.multi.extraProjectiles}`, compact: true },
       { t: 'row', icon: { k: 'item', id: 'slow' }, title: I.slow.name, text: `${I.slow.duration}초 동안 곰팡이가 느려져요`, compact: true },
+      { t: 'row', icon: { k: 'item', id: 'magnet' }, title: I.magnet.name, text: '주변의 경험치 구슬을 전부 끌어당겨 먹어요', compact: true },
+      { t: 'row', icon: { k: 'item', id: 'tteokbokki' }, title: I.tteokbokki.name, text: `체력 조금 회복 + ${I.tteokbokki.duration}초 동안 매운맛(공격 ${Math.round((I.tteokbokki.damageMul - 1) * 100)}% 세짐)`, compact: true },
     ],
   },
   {
@@ -176,10 +178,10 @@ export const MANUAL = [
   {
     title: '7. 스테이지와 떡 장비',
     blocks: [
-      { t: 'p', text: `스테이지는 ${C.stage.count}개! 레벨 상한은 1~30스테이지 30, 31~70스테이지 50, 71~100스테이지 100이에요.`, size: 16 },
-      { t: 'row', icon: { k: 'text', id: '작' }, title: '작은 왕곰팡이', text: `레벨 ${C.stage.miniBossEvery}마다 나와요. 쓰러뜨리면 특수 강화 카드를 골라요.`, compact: true },
+      { t: 'p', text: `스테이지는 ${C.stage.count}개! 10스테이지마다 레벨 상한이 10씩 올라요 (1~10스테이지 Lv10 … 91~100스테이지 Lv100).`, size: 16 },
+      { t: 'row', icon: { k: 'text', id: '작' }, title: '작은 왕곰팡이', text: `레벨 ${C.stage.miniBossEvery}마다(Lv10 스테이지는 레벨 5) 나와요. 잡으면 특수 카드!`, compact: true },
       { t: 'row', icon: { k: 'text', id: '왕' }, title: '스테이지 보스', text: '상한 레벨(또는 10분)에 나와요. 쓰러뜨리면 클리어!', compact: true },
-      { t: 'row', icon: { k: 'text', id: '★' }, title: '포인트', text: `처음 클리어하면 포인트 ${C.stage.pointsPerClear}개. 이미 깬 스테이지는 포인트가 없어요.`, compact: true },
+      { t: 'row', icon: { k: 'text', id: '★' }, title: '별과 포인트', text: `클리어하면 별 1~3개. 포인트는 별 1개 ${C.stage.starPoints[1]} · 2개 ${C.stage.starPoints[2]} · 3개 ${C.stage.starPoints[3]}개, 별이 늘면 차액을 받아요.`, compact: true },
       { t: 'gap', h: 4 },
       { t: 'h', text: '떡 장비 강화 (시작 화면)' },
       { t: 'row', icon: { k: 'text', id: '스탯' }, title: '힘 · 민첩 · 체력 · 행운 · 지혜', text: '공격력 / 이동 / 최대 체력 / 치명타·좋은 카드 / 경험치', compact: true },
@@ -188,7 +190,17 @@ export const MANUAL = [
     ],
   },
   {
-    title: '8. 꿀팁',
+    title: '8. 별점 · 스킨 · 요리 · 설정',
+    blocks: [
+      { t: 'row', icon: { k: 'text', id: '★' }, title: '별 3개 모으기', text: '★1 클리어 · ★2 기준 시간 안에 클리어 · ★3 기준 시간 안 + 적게 맞기. 시작 화면의 스테이지 숫자를 눌러 고르면 별이 보여요.', compact: true },
+      { t: 'row', icon: { k: 'text', id: '떡' }, title: '떡 스킨 12종', text: '스테이지를 클리어할 때마다 봉인이 풀려요. 이름은 보이고 그림은 흑백이에요. 능력은 모두 같아요.', compact: true },
+      { t: 'row', icon: { k: 'text', id: '요리' }, title: '오늘의 떡 요리', text: '시작 전에 고르는 도시락(떡국·떡볶이·꿀떡·인절미·시루떡·약식). 한 판 동안 작은 효과가 붙어요. 스테이지를 깨면 열려요.', compact: true },
+      { t: 'row', icon: { k: 'text', id: '장비' }, title: '장비 입히기', text: '장비를 올리면 떡이 모자·고름·꽃신을 입어요. 설정에서 켜고 끌 수 있어요. 장비 화면의 −로 되돌릴 수도 있어요.', compact: true },
+      { t: 'row', icon: { k: 'text', id: '설정' }, title: '설정 · 기록 보관', text: '음악·효과음·진동·장비 입히기. 기록은 "백업 코드"로 복사해 두면 폰을 바꾸거나 데이터가 지워져도 되살릴 수 있어요.', compact: true },
+    ],
+  },
+  {
+    title: '9. 꿀팁',
     blocks: [
       { t: 'row', icon: { k: 'text', id: '1' }, title: '계속 움직이기', text: '멈춰 있으면 곰팡이에게 둘러싸여요. 넓은 곳으로 빙글빙글 돌며 피하세요.' },
       { t: 'row', icon: { k: 'text', id: '2' }, title: '구슬은 놓치지 않기', text: '구슬이 많이 쌓일수록 레벨업이 빨라요. 안전할 때 모으세요.' },

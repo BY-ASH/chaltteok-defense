@@ -76,27 +76,120 @@ export function saveSfxOn(on) {
   write(KEY_SFX, on ? '1' : '0');
 }
 
-// ---------------- 진행 상황(클리어한 스테이지·포인트·장비 레벨) ----------------
-//  JSON 하나로 저장해요: { cleared: 가장 높이 클리어한 스테이지, points: 남은 포인트, gear: { 아이템: 레벨 }, stage: 마지막으로 고른 스테이지 }
+// ---------------- 진행 상황(클리어한 스테이지·별·장비 레벨) ----------------
+//  { v: 2, stars: { 스테이지: 별(1~3) }, gear: { 아이템: 레벨 }, stage: 마지막으로 고른 스테이지, dish: 마지막으로 고른 요리 }
+//  포인트는 저장하지 않고 "별로 번 포인트 - 장비에 쓴 포인트"로 계산해요(meta.js pointsLeft).
+//  같은 내용을 두 군데(본 저장 + 백업)에 저장해서, 한쪽이 깨져도 다른 쪽으로 되살려요.
 const KEY_META = 'chaltteok.meta';
+const KEY_META_BAK = 'chaltteok.meta.bak';
 
-export function loadMeta() {
-  const base = { cleared: 0, points: 0, gear: {}, stage: 1 };
+// 어떤 모양으로 들어와도 안전한 진행 상황으로 다듬기(옛 저장 형식도 받아들여요)
+export function normalizeMeta(m) {
+  const base = { v: 2, stars: {}, gear: {}, stage: 1, dish: 'tteokguk', cleared: 0 };
+  if (!m || typeof m !== 'object') return base;
+  const stars = {};
+  if (m.stars && typeof m.stars === 'object') {
+    for (const k of Object.keys(m.stars)) {
+      const n = Math.floor(Number(k));
+      const v = Math.max(0, Math.min(3, Math.floor(Number(m.stars[k])) || 0));
+      if (n >= 1 && n <= 100 && v > 0) stars[n] = v;
+    }
+  } else {
+    // 옛 형식: cleared 번째까지 클리어(별 1개로 취급)
+    const c = Math.max(0, Math.min(100, Math.floor(Number(m.cleared)) || 0));
+    for (let i = 1; i <= c; i++) stars[i] = 1;
+  }
+  const gear = {};
+  if (m.gear && typeof m.gear === 'object') {
+    for (const k of Object.keys(m.gear)) {
+      const v = Math.max(0, Math.min(50, Math.floor(Number(m.gear[k])) || 0));
+      if (v > 0) gear[k] = v;
+    }
+  }
+  const cleared = Object.keys(stars).reduce((mx, k) => Math.max(mx, Number(k)), 0);
+  return {
+    v: 2,
+    stars,
+    gear,
+    cleared,
+    stage: Math.max(1, Math.min(100, Math.floor(Number(m.stage)) || 1)),
+    dish: typeof m.dish === 'string' ? m.dish : 'tteokguk',
+  };
+}
+
+function parseMeta(raw) {
+  if (!raw) return null;
   try {
-    const raw = read(KEY_META);
-    if (!raw) return base;
-    const m = JSON.parse(raw);
-    return {
-      cleared: Math.max(0, Math.floor(Number(m.cleared)) || 0),
-      points: Math.max(0, Math.floor(Number(m.points)) || 0),
-      gear: m.gear && typeof m.gear === 'object' ? m.gear : {},
-      stage: Math.max(1, Math.floor(Number(m.stage)) || 1),
-    };
+    return normalizeMeta(JSON.parse(raw));
   } catch {
-    return base; // 저장 내용이 깨져 있어도 게임은 처음부터 시작할 수 있어요
+    return null;
   }
 }
 
+export function loadMeta() {
+  return parseMeta(read(KEY_META)) || parseMeta(read(KEY_META_BAK)) || normalizeMeta(null);
+}
+
 export function saveMeta(meta) {
-  write(KEY_META, JSON.stringify(meta));
+  const clean = normalizeMeta(meta);
+  const json = JSON.stringify(clean);
+  write(KEY_META, json);
+  write(KEY_META_BAK, json);
+}
+
+// ---------------- 백업 코드(복사해 두었다가 다른 기기·지운 뒤에 붙여 넣기) ----------------
+function hash(str) {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
+export function exportCode(meta) {
+  const json = JSON.stringify(normalizeMeta(meta));
+  const b64 = btoa(unescape(encodeURIComponent(json)));
+  return `CHAL2-${hash(b64)}-${b64}`;
+}
+
+// 코드가 올바르면 진행 상황을 돌려주고, 아니면 null
+export function importCode(code) {
+  try {
+    const m = /^\s*CHAL2-([0-9a-z]+)-([A-Za-z0-9+/=]+)\s*$/.exec(code || '');
+    if (!m || hash(m[2]) !== m[1]) return null;
+    return normalizeMeta(JSON.parse(decodeURIComponent(escape(atob(m[2])))));
+  } catch {
+    return null;
+  }
+}
+
+// 브라우저가 저장 공간을 마음대로 지우지 않도록 부탁해요(허락 여부는 브라우저가 정해요)
+export function requestPersist() {
+  try {
+    navigator.storage?.persist?.();
+  } catch {
+    /* 무시 */
+  }
+}
+
+// ---------------- 설정(켜기/끄기) ----------------
+const KEY_VIB = 'chaltteok.vibOn';
+const KEY_WEAR = 'chaltteok.showGear';
+const KEY_TUTORIAL = 'chaltteok.tutorialDone';
+
+export function loadVibOn() {
+  return read(KEY_VIB) !== '0';
+}
+export function saveVibOn(on) {
+  write(KEY_VIB, on ? '1' : '0');
+}
+export function loadShowGear() {
+  return read(KEY_WEAR) !== '0';
+}
+export function saveShowGear(on) {
+  write(KEY_WEAR, on ? '1' : '0');
+}
+export function loadTutorialDone() {
+  return read(KEY_TUTORIAL) === '1';
+}
+export function saveTutorialDone(done) {
+  write(KEY_TUTORIAL, done ? '1' : '0');
 }

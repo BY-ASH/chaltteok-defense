@@ -4,12 +4,13 @@ import { circlesOverlap } from './collision.js';
 import { MAX_ENEMY_RADIUS, damageEnemy } from './enemies.js';
 import { giveStartWeapons } from './weapons/index.js';
 import { sfx } from './audio.js';
-import { applyGear } from './meta.js';
+import { applyGear, applyDish } from './meta.js';
+import { vibrate } from './haptics.js';
 
 const PCFG = CONFIG.player;
 const { width: W, height: H } = CONFIG.map;
 
-export function createPlayer(meta = null) {
+export function createPlayer(meta = null, dish = null) {
   const p = {
     x: W / 2,
     y: H / 2,
@@ -52,9 +53,11 @@ export function createPlayer(meta = null) {
   p.shieldRegen = 0; // 5초에 최대 체력의 몇 %씩 보호막이 차오르는지
   p.bigMul = 1; // 보스·큰 곰팡이에게 주는 피해 배율
   p.itemMul = 1; // 아이템 등장 간격 배율(작을수록 자주)
+  p.spicyTimer = 0; // 떡볶이 아이템(매운맛) 남은 시간
   p.luck = 0; // 영구 능력치 '행운' 레벨(좋은 카드 확률)
   giveStartWeapons(p);
   if (meta) applyGear(p, meta); // 영구 능력치(스탯·장비) 적용
+  applyDish(p, dish); // 오늘의 떡 요리
   return p;
 }
 
@@ -164,6 +167,7 @@ export function updatePlayer(game, dt, input) {
   p.multiTimer = Math.max(0, p.multiTimer - dt);
   p.hurtTimer = Math.max(0, p.hurtTimer - dt);
   p.hasteTimer = Math.max(0, p.hasteTimer - dt);
+  p.spicyTimer = Math.max(0, p.spicyTimer - dt);
   if (p.giantTimer > 0) {
     p.giantTimer -= dt;
     // 작아지는 순간에 곰팡이 한가운데일 수 있으니 잠깐 무적
@@ -193,6 +197,8 @@ export function checkPlayerHits(game) {
       dmg -= absorbed;
       p.hp = Math.max(0, p.hp - dmg);
       p.invincibleTimer = PCFG.invincibleTime * p.invMul;
+      game.hits = (game.hits || 0) + 1; // 맞은 횟수(별점 ★3 기준)
+      vibrate(40);
       p.hurtTimer = 0.4;
       sfx('hurt');
       return;
