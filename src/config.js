@@ -30,6 +30,12 @@ export const CONFIG = {
     mouseStopDistance: 4, // 마우스 목표 지점에 이만큼 가까우면 멈춤
   },
 
+  // ---------------- 모바일 터치 ----------------
+  touch: {
+    stickRadius: 60, // 조이스틱을 이만큼 끌면 최고 속도
+    deadZone: 0.12, // 이보다 조금 끌면 무시(손떨림 방지)
+  },
+
   // ---------------- 자동 공격 ----------------
   weapon: {
     fireInterval: 0.42, // 발사 간격(작을수록 빠름)
@@ -54,6 +60,8 @@ export const CONFIG = {
       hp: 10,
       damage: 8,
       color: '#9fd48c',
+      shade: '#82bf70', // 아래쪽 그늘 색
+      spot: '#c4e8b5', // 무늬 색
       startLevel: 1,
       weight: 5,
       weightPerLevel: 0.2,
@@ -67,6 +75,8 @@ export const CONFIG = {
       hp: 22,
       damage: 10,
       color: '#c3a6ec',
+      shade: '#a688d6',
+      spot: '#9c7fcf',
       startLevel: 1,
       weight: 4,
       weightPerLevel: 0.4,
@@ -79,6 +89,8 @@ export const CONFIG = {
       hp: 90,
       damage: 18,
       color: '#8fb0cf',
+      shade: '#7393b4',
+      spot: '#6f8fae',
       startLevel: 2,
       weight: 0.8,
       weightPerLevel: 0.5,
@@ -109,19 +121,23 @@ export const CONFIG = {
 
   // ---------------- 아이템 ----------------
   items: {
-    spawnInterval: 6, // 아이템 등장 간격
+    spawnInterval: 5, // 아이템 등장 간격
     firstSpawnDelay: 3, // 레벨 시작 후 첫 아이템까지 시간
     lifeTime: 9, // 맵에 머무는 시간
     blinkBefore: 2, // 사라지기 전 깜빡이는 시간
-    radius: 14,
-    maxOnMap: 3,
+    radius: 15,
+    maxOnMap: 4,
     edgeMargin: 50, // 맵 가장자리에서 떨어진 거리
+    // weight: 나올 확률 비율(클수록 자주), duration: 효과 시간(초)
     types: {
       bomb: { name: '폭탄', weight: 2, color: '#ffb4a2', radius: 190, damage: 999 },
       ice: { name: '얼음', weight: 2, color: '#a8dcf0', duration: 3 },
       shield: { name: '방어막', weight: 2, color: '#ffe08a', duration: 5 },
       speed: { name: '속도', weight: 2, color: '#b5ead7', duration: 5, multiplier: 1.6 },
       heal: { name: '회복', weight: 2, color: '#ffc4d6', amount: 30 },
+      rapid: { name: '연사', weight: 2, color: '#f9bd7d', duration: 6, fireRateMultiplier: 2.2 },
+      multi: { name: '세 갈래', weight: 2, color: '#d6c3f2', duration: 6, extraProjectiles: 2 },
+      slow: { name: '조청', weight: 2, color: '#e3b77f', duration: 5, enemySpeedMultiplier: 0.45 },
     },
   },
 

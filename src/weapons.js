@@ -39,10 +39,11 @@ export function updateWeapon(game, dt) {
     p.fireTimer = 0; // 적이 보이면 바로 쏠 수 있게 대기
     return;
   }
-  p.fireTimer = WCFG.fireInterval;
+  const ITEMS = CONFIG.items.types;
+  p.fireTimer = WCFG.fireInterval / (p.rapidTimer > 0 ? ITEMS.rapid.fireRateMultiplier : 1);
 
   const base = Math.atan2(target.y - p.y, target.x - p.x);
-  const n = WCFG.projectiles;
+  const n = WCFG.projectiles + (p.multiTimer > 0 ? ITEMS.multi.extraProjectiles : 0);
   for (let i = 0; i < n; i++) {
     const ang = base + (i - (n - 1) / 2) * WCFG.spreadAngle;
     const b = game.bullets.acquire();

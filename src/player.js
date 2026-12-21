@@ -18,6 +18,8 @@ export function createPlayer() {
     invincibleTimer: 0,
     shieldTimer: 0,
     speedTimer: 0,
+    rapidTimer: 0, // 연사 아이템
+    multiTimer: 0, // 세 갈래 아이템
     hurtTimer: 0, // 맞은 표정 유지 시간
     lookX: 0, // 바라보는 방향(-1 ~ 1)
     moving: false,
@@ -35,12 +37,18 @@ export function updatePlayer(game, dt, input) {
   let mx = 0;
   let my = 0;
 
+  // 우선순위: 키보드 → 터치 조이스틱 → 마우스
   const key = input.keyboardMove();
+  const stick = input.stickMove();
+  let mouseLeft = Infinity; // 마우스 목표까지 남은 거리
   if (key.x !== 0 || key.y !== 0) {
     // 키보드를 누르면 마우스 목표는 취소
     input.clearMouseTarget();
     mx = key.x;
     my = key.y;
+  } else if (stick.x !== 0 || stick.y !== 0) {
+    mx = stick.x;
+    my = stick.y;
   } else if (input.mouseTarget) {
     const dx = input.mouseTarget.x - p.x;
     const dy = input.mouseTarget.y - p.y;
@@ -48,6 +56,7 @@ export function updatePlayer(game, dt, input) {
     if (d > PCFG.mouseStopDistance) {
       mx = dx / d;
       my = dy / d;
+      mouseLeft = d;
     } else if (!input.mouseDown) {
       input.mouseTarget = null; // 도착
     }
@@ -55,10 +64,7 @@ export function updatePlayer(game, dt, input) {
 
   const sp = currentSpeed(p);
   // 마우스 목표를 지나치지 않게 마지막 걸음은 남은 거리만큼만
-  let step = sp * dt;
-  if (input.mouseTarget && key.x === 0 && key.y === 0) {
-    step = Math.min(step, Math.hypot(input.mouseTarget.x - p.x, input.mouseTarget.y - p.y));
-  }
+  const step = Math.min(sp * dt, mouseLeft);
   p.x += mx * step;
   p.y += my * step;
 
@@ -69,7 +75,8 @@ export function updatePlayer(game, dt, input) {
   p.moving = mx !== 0 || my !== 0;
   if (p.moving) {
     p.walkPhase += dt * 14;
-    p.lookX += (mx - p.lookX) * Math.min(1, dt * 10);
+    const dirX = mx / Math.hypot(mx, my);
+    p.lookX += (dirX - p.lookX) * Math.min(1, dt * 10);
   } else {
     p.walkPhase = 0;
   }
@@ -78,6 +85,8 @@ export function updatePlayer(game, dt, input) {
   p.invincibleTimer = Math.max(0, p.invincibleTimer - dt);
   p.shieldTimer = Math.max(0, p.shieldTimer - dt);
   p.speedTimer = Math.max(0, p.speedTimer - dt);
+  p.rapidTimer = Math.max(0, p.rapidTimer - dt);
+  p.multiTimer = Math.max(0, p.multiTimer - dt);
   p.hurtTimer = Math.max(0, p.hurtTimer - dt);
 }
 

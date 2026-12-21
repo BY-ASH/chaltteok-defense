@@ -10,10 +10,13 @@ export default {
     const { cy } = drawTtokBody(ctx, x, y, r, {
       body: '#ffffff',
       shade: '#eee2e4',
+      limb: '#f3e6e8',
+      dust: 'rgba(235, 220, 224, 0.9)',
       shape: 'round',
       squash: s.squash,
+      walk: s.walk,
     });
-    drawTtokFace(ctx, x, cy, r, s.lookX, s.hurt);
+    drawTtokFace(ctx, x, cy, r, s);
   },
 
   // 발사체: 작은 찰떡 알갱이

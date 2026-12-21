@@ -20,9 +20,10 @@ export default {
       shade: '#f6c0ca',
       shape: 'round',
       squash: s.squash,
+      walk: s.walk,
       dots: BEANS,
     });
-    drawTtokFace(ctx, x, cy, r, s.lookX, s.hurt);
+    drawTtokFace(ctx, x, cy, r, s);
   },
 
   // 발사체: 팥알

@@ -12,7 +12,9 @@ import { makeBullet, updateWeapon, updateBullets } from './weapons.js';
 import { updateItems } from './items.js';
 import { updateEffects, addText } from './effects.js';
 import { updateLevelTimer } from './level.js';
-import { drawGame, drawTitle, TITLE_LAYOUT } from './render.js';
+import {
+  drawGame, drawTitle, TITLE_LAYOUT, HUD_LAYOUT, PAUSE_LAYOUT, GAMEOVER_LAYOUT,
+} from './render.js';
 import { SKINS, skinIndexById } from './skins/index.js';
 import {
   loadBestLevel, saveBestLevel, loadSkinId, saveSkinId,
@@ -30,11 +32,14 @@ canvas.height = H * dpr;
 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
 function fitCanvas() {
-  const scale = Math.min(window.innerWidth / W, window.innerHeight / H, 1.5);
+  const vw = window.visualViewport?.width || window.innerWidth;
+  const vh = window.visualViewport?.height || window.innerHeight;
+  const scale = Math.min(vw / W, vh / H, 1.5);
   canvas.style.width = `${Math.floor(W * scale)}px`;
   canvas.style.height = `${Math.floor(H * scale)}px`;
 }
 window.addEventListener('resize', fitCanvas);
+window.visualViewport?.addEventListener('resize', fitCanvas);
 fitCanvas();
 
 const input = new Input(canvas);
@@ -55,11 +60,13 @@ const game = {
   spawnTimer: 0,
   itemTimer: 0,
   freezeTimer: 0,
+  slowTimer: 0,
   clearTimer: 0,
   best: loadBestLevel(),
   newRecord: false,
   skinIndex: skinIndexById(loadSkinId()),
   fps: 60,
+  input, // 화면에 조이스틱을 그리기 위해 참조
 };
 
 function startLevel() {
@@ -67,6 +74,7 @@ function startLevel() {
   game.spawnTimer = 0.5;
   game.itemTimer = CONFIG.items.firstSpawnDelay;
   game.freezeTimer = 0;
+  game.slowTimer = 0;
   game.items.length = 0;
 }
 
@@ -78,7 +86,7 @@ function startRun() {
   game.level = 1;
   game.kills = 0;
   game.newRecord = false;
-  input.mouseTarget = null;
+  input.cancelPointer();
   startLevel();
   game.state = 'play';
 }
@@ -117,11 +125,37 @@ function updateTitle() {
     else if (hitCircle(c, TITLE_LAYOUT.next)) changeSkin(1);
     else if (hitRect(c, TITLE_LAYOUT.start)) start = true;
   }
-  if (start) startRun();
+  if (start) {
+    if (input.usingTouch) enterFullscreen();
+    startRun();
+  }
+}
+
+// 모바일: 시작할 때 전체 화면 + 가로 고정 시도(지원하지 않는 기기는 그냥 넘어가요)
+function enterFullscreen() {
+  try {
+    const el = document.documentElement;
+    if (!document.fullscreenElement && el.requestFullscreen) {
+      el.requestFullscreen().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+    }
+  } catch {
+    /* 무시 */
+  }
+}
+
+// 일시정지 버튼(화면 위쪽 Ⅱ)을 눌렀는지
+function pauseButtonTapped() {
+  for (const c of input.clicks) {
+    if (hitCircle(c, HUD_LAYOUT.pause)) {
+      input.cancelPointer();
+      return true;
+    }
+  }
+  return false;
 }
 
 function updatePlay(dt) {
-  if (input.wasPressed('KeyP') || input.blurred) {
+  if (input.wasPressed('KeyP') || input.blurred || pauseButtonTapped()) {
     game.state = 'paused';
     return;
   }
@@ -146,6 +180,7 @@ function updatePlay(dt) {
   game.bullets.sweep();
 
   game.freezeTimer = Math.max(0, game.freezeTimer - dt);
+  game.slowTimer = Math.max(0, game.slowTimer - dt);
 
   if (game.player.hp <= 0) {
     recordProgress();
@@ -167,7 +202,7 @@ function updatePlay(dt) {
 }
 
 function updateClear(dt) {
-  if (input.wasPressed('KeyP')) {
+  if (input.wasPressed('KeyP') || input.blurred || pauseButtonTapped()) {
     game.state = 'paused';
     game.pausedFrom = 'clear';
     return;
@@ -183,18 +218,34 @@ function updateClear(dt) {
 }
 
 function updatePaused() {
-  if (input.wasPressed('KeyP')) {
+  let resume = input.wasPressed('KeyP');
+  let toTitle = input.wasPressed('Escape');
+  for (const c of input.clicks) {
+    if (hitRect(c, PAUSE_LAYOUT.resume)) resume = true;
+    else if (hitRect(c, PAUSE_LAYOUT.title)) toTitle = true;
+  }
+  if (resume || toTitle) input.cancelPointer();
+  if (resume) {
     game.state = game.pausedFrom || 'play';
     game.pausedFrom = null;
-  } else if (input.wasPressed('Escape')) {
+  } else if (toTitle) {
     game.pausedFrom = null;
     game.state = 'title';
   }
 }
 
 function updateGameOver() {
-  if (input.wasPressed('Enter', 'NumpadEnter')) startRun();
-  else if (input.wasPressed('Escape')) game.state = 'title';
+  let retry = input.wasPressed('Enter', 'NumpadEnter');
+  let toTitle = input.wasPressed('Escape');
+  for (const c of input.clicks) {
+    if (hitRect(c, GAMEOVER_LAYOUT.retry)) retry = true;
+    else if (hitRect(c, GAMEOVER_LAYOUT.title)) toTitle = true;
+  }
+  if (retry) startRun();
+  else if (toTitle) {
+    input.cancelPointer();
+    game.state = 'title';
+  }
 }
 
 // ---------------- 게임 루프 ----------------

@@ -2,13 +2,12 @@
 import { CONFIG } from './config.js';
 import { SKINS } from './skins/index.js';
 import { levelDuration, levelTimeLeft } from './level.js';
+import { drawEnemy } from './enemyArt.js';
 
 const { width: W, height: H } = CONFIG.map;
 const FONT = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
 const TEXT = '#6b4f45';
 const TEXT_SOFT = '#a4857a';
-const ENEMY_EYE = '#4d3b4f';
-const FROZEN = '#d4eef9';
 
 // 타이틀 화면 버튼 위치(main.js 에서 클릭 판정에 씀)
 export const TITLE_LAYOUT = {
@@ -16,6 +15,21 @@ export const TITLE_LAYOUT = {
   prev: { x: W / 2 - 150, y: 300, r: 30 },
   next: { x: W / 2 + 150, y: 300, r: 30 },
   start: { x: W / 2 - 110, y: 420, w: 220, h: 56 },
+};
+
+// 플레이 중 일시정지 버튼(모바일용, PC에서도 클릭 가능)
+export const HUD_LAYOUT = {
+  pause: { x: 252, y: 27, r: 18 },
+};
+
+export const PAUSE_LAYOUT = {
+  resume: { x: W / 2 - 110, y: H / 2 + 10, w: 220, h: 54 },
+  title: { x: W / 2 - 90, y: H / 2 + 80, w: 180, h: 44 },
+};
+
+export const GAMEOVER_LAYOUT = {
+  retry: { x: W / 2 - 230, y: H / 2 + 50, w: 220, h: 54 },
+  title: { x: W / 2 + 10, y: H / 2 + 50, w: 220, h: 54 },
 };
 
 // ---------------- 배경(한 번만 그려서 재사용) ----------------
@@ -64,6 +78,11 @@ function roundBar(ctx, x, y, w, h, ratio, back, front) {
   }
 }
 
+// 3.4초마다 한 번 눈을 깜빡여요
+function eyeBlink(t) {
+  return t % 3.4 < 0.13;
+}
+
 // ---------------- 떡(플레이어) ----------------
 function drawPlayer(ctx, game) {
   const p = game.player;
@@ -86,9 +105,15 @@ function drawPlayer(ctx, game) {
   }
 
   // 무적 시간에는 깜빡깜빡
-  const blink = p.invincibleTimer > 0 && Math.floor(p.invincibleTimer * 16) % 2 === 0;
-  ctx.globalAlpha = blink ? 0.45 : 1;
-  skin.draw(ctx, p.x, p.y, p.r, { squash, lookX: p.lookX, hurt: p.hurtTimer > 0 });
+  const flicker = p.invincibleTimer > 0 && Math.floor(p.invincibleTimer * 16) % 2 === 0;
+  ctx.globalAlpha = flicker ? 0.45 : 1;
+  skin.draw(ctx, p.x, p.y, p.r, {
+    squash,
+    lookX: p.lookX,
+    hurt: p.hurtTimer > 0,
+    blink: eyeBlink(game.time),
+    walk: p.moving ? p.walkPhase : 0,
+  });
   ctx.globalAlpha = 1;
 
   // 방어막
@@ -107,48 +132,11 @@ function drawPlayer(ctx, game) {
 function drawEnemies(ctx, game) {
   const frozen = game.freezeTimer > 0;
   const list = game.enemies.active;
-  const types = CONFIG.enemies;
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
     if (!e.alive) continue;
-    const color = e.flash > 0 ? '#ffffff' : frozen ? FROZEN : types[e.type].color;
-    const wob = Math.sin(e.phase) * 0.06;
-    ctx.fillStyle = color;
-
-    if (e.type === 'lump') {
-      // 뭉게뭉게 덩어리
-      ctx.beginPath();
-      ctx.ellipse(e.x, e.y + e.r * 0.1, e.r * (1 + wob), e.r * (0.85 - wob), 0, 0, Math.PI * 2);
-      ctx.arc(e.x - e.r * 0.45, e.y - e.r * 0.45, e.r * 0.5, 0, Math.PI * 2);
-      ctx.arc(e.x + e.r * 0.4, e.y - e.r * 0.5, e.r * 0.45, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (e.type === 'spore') {
-      // 작은 포자 + 삐죽 돌기
-      ctx.beginPath();
-      ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
-      for (let k = 0; k < 3; k++) {
-        const a = e.phase * 0.3 + (k * Math.PI * 2) / 3;
-        const bx = e.x + Math.cos(a) * e.r;
-        const by = e.y + Math.sin(a) * e.r;
-        ctx.moveTo(bx + e.r * 0.35, by);
-        ctx.arc(bx, by, e.r * 0.35, 0, Math.PI * 2);
-      }
-      ctx.fill();
-    } else {
-      // 동글곰팡이: 말랑하게 출렁
-      ctx.beginPath();
-      ctx.ellipse(e.x, e.y, e.r * (1 + wob), e.r * (1 - wob), 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 눈
-    ctx.fillStyle = ENEMY_EYE;
-    const er = Math.max(1.5, e.r * 0.13);
-    const gap = e.r * 0.32;
-    ctx.beginPath();
-    ctx.arc(e.x - gap, e.y - e.r * 0.05, er, 0, Math.PI * 2);
-    ctx.arc(e.x + gap, e.y - e.r * 0.05, er, 0, Math.PI * 2);
-    ctx.fill();
+    const variant = e.flash > 0 ? 'flash' : frozen ? 'frozen' : 'normal';
+    drawEnemy(ctx, e, variant, frozen ? 0 : Math.sin(e.phase) * 0.06);
   }
 }
 
@@ -165,9 +153,19 @@ function drawBullets(ctx, game) {
 // ---------------- 아이템 ----------------
 export function drawItemIcon(ctx, type, x, y, r) {
   const info = CONFIG.items.types[type];
+  // 바깥 테두리(연하게) + 안쪽 원 + 위쪽 윤기
+  ctx.globalAlpha = 0.35;
   ctx.fillStyle = info.color;
   ctx.beginPath();
+  ctx.arc(x, y, r * 1.22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(x - r * 0.35, y - r * 0.5, r * 0.32, r * 0.17, -0.5, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = '#ffffff';
@@ -225,6 +223,44 @@ export function drawItemIcon(ctx, type, x, y, r) {
       ctx.moveTo(x, y + s * 0.8);
       ctx.bezierCurveTo(x - s * 1.3, y - s * 0.1, x - s * 0.6, y - s * 1.1, x, y - s * 0.35);
       ctx.bezierCurveTo(x + s * 0.6, y - s * 1.1, x + s * 1.3, y - s * 0.1, x, y + s * 0.8);
+      ctx.fill();
+      break;
+    case 'rapid':
+      // 번개
+      ctx.beginPath();
+      ctx.moveTo(x + s * 0.25, y - s * 1.0);
+      ctx.lineTo(x - s * 0.55, y + s * 0.1);
+      ctx.lineTo(x - s * 0.02, y + s * 0.1);
+      ctx.lineTo(x - s * 0.25, y + s * 1.0);
+      ctx.lineTo(x + s * 0.55, y - s * 0.15);
+      ctx.lineTo(x + s * 0.02, y - s * 0.15);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    case 'multi':
+      // 세 갈래로 퍼지는 알갱이
+      for (const a of [-0.6, 0, 0.6]) {
+        const ang = a - Math.PI / 2;
+        ctx.beginPath();
+        ctx.moveTo(x, y + s * 0.7);
+        ctx.lineTo(x + Math.cos(ang) * s * 0.75, y + s * 0.7 + Math.sin(ang) * s * 1.3);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x + Math.cos(ang) * s * 0.85, y + s * 0.7 + Math.sin(ang) * s * 1.45, s * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    case 'slow':
+      // 조청 방울
+      ctx.beginPath();
+      ctx.moveTo(x, y - s * 1.0);
+      ctx.bezierCurveTo(x + s * 0.3, y - s * 0.4, x + s * 0.75, y + s * 0.05, x + s * 0.7, y + s * 0.4);
+      ctx.arc(x, y + s * 0.4, s * 0.7, 0, Math.PI);
+      ctx.bezierCurveTo(x - s * 0.75, y + s * 0.05, x - s * 0.3, y - s * 0.4, x, y - s * 1.0);
+      ctx.fill();
+      ctx.fillStyle = info.color;
+      ctx.beginPath();
+      ctx.arc(x - s * 0.25, y + s * 0.35, s * 0.15, 0, Math.PI * 2);
       ctx.fill();
       break;
     default:
@@ -287,6 +323,18 @@ function drawHud(ctx, game) {
   roundBar(ctx, W / 2 - 150, 36, 300, 10, game.levelTime / dur, 'rgba(255,255,255,0.7)', '#ffcf8a');
   text(ctx, `${Math.ceil(left)}초 버티기`, W / 2, 58, 12, TEXT_SOFT);
 
+  // 일시정지 버튼
+  const pb = HUD_LAYOUT.pause;
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.beginPath();
+  ctx.arc(pb.x, pb.y, pb.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e8a594';
+  ctx.beginPath();
+  ctx.roundRect(pb.x - 6, pb.y - 7, 4, 14, 2);
+  ctx.roundRect(pb.x + 2, pb.y - 7, 4, 14, 2);
+  ctx.fill();
+
   // 처치 수 · 최고 기록
   text(ctx, `처치 ${game.kills}`, W - 20, 22, 16, TEXT, 'right');
   text(ctx, `최고 레벨 ${game.best}`, W - 20, 44, 12, TEXT_SOFT, 'right');
@@ -295,7 +343,10 @@ function drawHud(ctx, game) {
   const buffs = [];
   if (p.shieldTimer > 0) buffs.push(['shield', p.shieldTimer]);
   if (p.speedTimer > 0) buffs.push(['speed', p.speedTimer]);
+  if (p.rapidTimer > 0) buffs.push(['rapid', p.rapidTimer]);
+  if (p.multiTimer > 0) buffs.push(['multi', p.multiTimer]);
   if (game.freezeTimer > 0) buffs.push(['ice', game.freezeTimer]);
+  if (game.slowTimer > 0) buffs.push(['slow', game.slowTimer]);
   buffs.forEach(([type, t], i) => {
     const x = 36 + i * 64;
     drawItemIcon(ctx, type, x, H - 34, 16);
@@ -313,8 +364,8 @@ function veil(ctx, alpha = 0.55) {
   ctx.fillRect(0, 0, W, H);
 }
 
-function button(ctx, b, label) {
-  ctx.fillStyle = '#ffb4a2';
+function button(ctx, b, label, color = '#ffb4a2') {
+  ctx.fillStyle = color;
   ctx.beginPath();
   ctx.roundRect(b.x, b.y, b.w, b.h, b.h / 2);
   ctx.fill();
@@ -345,16 +396,24 @@ export function drawTitle(ctx, game) {
   // 스킨 고르기
   const skin = SKINS[game.skinIndex];
   const squash = 1 - 0.05 * Math.sin(game.time * 3);
-  skin.draw(ctx, L.preview.x, L.preview.y, L.preview.r, { squash, lookX: 0, hurt: false });
+  skin.draw(ctx, L.preview.x, L.preview.y, L.preview.r, {
+    squash, lookX: 0, hurt: false, blink: eyeBlink(game.time), walk: 0,
+  });
   arrowButton(ctx, L.prev, -1);
   arrowButton(ctx, L.next, 1);
   text(ctx, skin.name, W / 2, 378, 22);
   text(ctx, `${skin.description}  (${game.skinIndex + 1}/${SKINS.length})`, W / 2, 400, 13, TEXT_SOFT, 'center', 'normal');
 
-  button(ctx, L.start, 'Enter  시작');
+  const touch = game.input?.usingTouch;
+  button(ctx, L.start, touch ? '시작하기' : 'Enter  시작');
 
-  text(ctx, '이동: 방향키 / WASD / 마우스 클릭·드래그     공격: 자동', W / 2, 520, 14, TEXT_SOFT, 'center', 'normal');
-  text(ctx, '떡 고르기: ← →     일시정지: P', W / 2, 544, 14, TEXT_SOFT, 'center', 'normal');
+  if (touch) {
+    text(ctx, '이동: 화면을 누른 채 끌기(조이스틱)     공격: 자동', W / 2, 520, 14, TEXT_SOFT, 'center', 'normal');
+    text(ctx, '떡 고르기: ◀ ▶ 터치     일시정지: 위쪽 Ⅱ 버튼', W / 2, 544, 14, TEXT_SOFT, 'center', 'normal');
+  } else {
+    text(ctx, '이동: 방향키 / WASD / 마우스 클릭·드래그     공격: 자동', W / 2, 520, 14, TEXT_SOFT, 'center', 'normal');
+    text(ctx, '떡 고르기: ← →     일시정지: P', W / 2, 544, 14, TEXT_SOFT, 'center', 'normal');
+  }
   if (game.best > 0) text(ctx, `최고 기록: 레벨 ${game.best}`, W / 2, 590, 16, '#e8a594');
 }
 
@@ -371,12 +430,20 @@ export function drawGame(ctx, game) {
     ctx.fillStyle = 'rgba(168, 220, 240, 0.15)';
     ctx.fillRect(0, 0, W, H);
   }
+  // 조청: 화면 전체에 달콤한 호박색 빛
+  if (game.slowTimer > 0) {
+    ctx.fillStyle = 'rgba(227, 183, 127, 0.12)';
+    ctx.fillRect(0, 0, W, H);
+  }
   drawHud(ctx, game);
+  if (game.state === 'play' || game.state === 'clear') drawStick(ctx, game);
 
+  const touch = game.input?.usingTouch;
   if (game.state === 'paused') {
     veil(ctx);
-    text(ctx, '일시정지', W / 2, H / 2 - 20, 44);
-    text(ctx, 'P: 계속하기     Esc: 타이틀로', W / 2, H / 2 + 30, 16, TEXT_SOFT, 'center', 'normal');
+    text(ctx, '일시정지', W / 2, H / 2 - 50, 44);
+    button(ctx, PAUSE_LAYOUT.resume, touch ? '계속하기' : 'P  계속하기');
+    button(ctx, PAUSE_LAYOUT.title, touch ? '타이틀로' : 'Esc  타이틀로', '#cbb3a8');
   } else if (game.state === 'clear') {
     const k = Math.min(1, (CONFIG.level.clearDelay - game.clearTimer) * 4);
     ctx.globalAlpha = k;
@@ -393,6 +460,26 @@ export function drawGame(ctx, game) {
     } else {
       text(ctx, `최고 기록: 레벨 ${game.best}`, W / 2, H / 2 + 10, 16, TEXT_SOFT);
     }
-    text(ctx, 'Enter: 다시 시작     Esc: 타이틀(떡 바꾸기)', W / 2, H / 2 + 70, 16, TEXT_SOFT, 'center', 'normal');
+    button(ctx, GAMEOVER_LAYOUT.retry, touch ? '다시 시작' : 'Enter  다시 시작');
+    button(ctx, GAMEOVER_LAYOUT.title, touch ? '떡 바꾸기' : 'Esc  떡 바꾸기', '#cbb3a8');
   }
+}
+
+// 터치 조이스틱: 누른 자리에 받침, 손가락 쪽으로 손잡이
+function drawStick(ctx, game) {
+  const s = game.input?.stick;
+  if (!s || !s.active) return;
+  const R = CONFIG.touch.stickRadius;
+  const dx = s.x - s.ax;
+  const dy = s.y - s.ay;
+  const d = Math.hypot(dx, dy);
+  const k = d > R ? R / d : 1;
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.beginPath();
+  ctx.arc(s.ax, s.ay, R, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(232,165,148,0.55)';
+  ctx.beginPath();
+  ctx.arc(s.ax + dx * k, s.ay + dy * k, R * 0.42, 0, Math.PI * 2);
+  ctx.fill();
 }

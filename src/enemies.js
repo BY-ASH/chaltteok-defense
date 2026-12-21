@@ -89,6 +89,8 @@ const nearby = [];
 
 export function updateEnemies(game, dt) {
   const frozen = game.freezeTimer > 0;
+  // 조청 아이템: 모든 곰팡이 이동을 느리게(시간을 줄여서 계산)
+  if (game.slowTimer > 0) dt *= CONFIG.items.types.slow.enemySpeedMultiplier;
   const p = game.player;
   const sep = CONFIG.spawn.separation;
   const list = game.enemies.active;

@@ -92,6 +92,15 @@ export function applyItem(game, typeId) {
     case 'speed':
       p.speedTimer = Math.max(p.speedTimer, t.duration);
       break;
+    case 'rapid': // 공격 속도 증가
+      p.rapidTimer = Math.max(p.rapidTimer, t.duration);
+      break;
+    case 'multi': // 발사체가 세 갈래로
+      p.multiTimer = Math.max(p.multiTimer, t.duration);
+      break;
+    case 'slow': // 끈적한 조청: 곰팡이가 느려짐
+      game.slowTimer = Math.max(game.slowTimer, t.duration);
+      break;
     case 'heal':
       p.hp = Math.min(p.maxHp, p.hp + t.amount);
       addText(game, p.x, p.y - p.r - 10, `+${t.amount}`, '#ff8fab');

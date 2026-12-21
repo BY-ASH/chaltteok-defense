@@ -19,9 +19,10 @@ export default {
       shade: '#b2d68f',
       shape: 'round',
       squash: s.squash,
+      walk: s.walk,
       dots: SPECKS,
     });
-    drawTtokFace(ctx, x, cy, r, s.lookX, s.hurt);
+    drawTtokFace(ctx, x, cy, r, s);
   },
 
   // 발사체: 쑥잎 조각(날아가는 방향으로 회전)
