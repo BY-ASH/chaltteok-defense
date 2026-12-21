@@ -96,14 +96,17 @@ export const MANUAL = [
     ],
   },
   {
-    title: '2. 곰팡이 군단',
+    title: '2. 곰팡이 군단 5종 + 왕',
     blocks: [
-      { t: 'row', icon: { k: 'enemy', id: 'spore' }, title: C.enemies.spore.name, text: '작고 빨라요. 한 방향으로 쭉 날아가요. 길목에서 비켜 주세요.' },
-      { t: 'row', icon: { k: 'enemy', id: 'blob' }, title: C.enemies.blob.name, text: '떡을 졸졸 따라와요. 여럿이 모이면 위험해요.' },
-      { t: 'row', icon: { k: 'enemy', id: 'lump' }, title: C.enemies.lump.name, text: `느리지만 단단해요. 생존 ${C.enemies.lump.startTime}초쯤부터 나와요.` },
-      { t: 'row', icon: { k: 'enemy', id: 'boss' }, title: C.enemies.boss.name, text: `생존 ${C.boss.firstTime}초에 등장하는 우두머리! 졸개를 부르고 돌진해요. 자세한 건 6쪽.` },
+      { t: 'row', icon: { k: 'enemy', id: 'spore' }, title: C.enemies.spore.name, text: '작고 빨라요. 한 방향으로 쭉 날아가요. 길목에서 비켜 주세요.', compact: true },
+      { t: 'row', icon: { k: 'enemy', id: 'blob' }, title: C.enemies.blob.name, text: '떡을 졸졸 따라와요. 여럿이 모이면 위험해요.', compact: true },
+      { t: 'row', icon: { k: 'enemy', id: 'swift' }, title: C.enemies.swift.name, text: `빠르고 약하지만 좌우로 흔들리며 와요. ${C.enemies.swift.startTime}초쯤부터 나와요.`, compact: true },
+      { t: 'row', icon: { k: 'enemy', id: 'lump' }, title: C.enemies.lump.name, text: `느리지만 단단해요. 생존 ${C.enemies.lump.startTime}초쯤부터 나와요.`, compact: true },
+      { t: 'row', icon: { k: 'enemy', id: 'splitter' }, title: C.enemies.splitter.name, text: `쓰러지면 동글곰팡이 둘로 갈라져요. ${C.enemies.splitter.startTime}초쯤부터 나와요.`, compact: true },
+      { t: 'row', icon: { k: 'enemy', id: 'boss' }, title: C.enemies.boss.name, text: `생존 ${C.boss.firstTime}초에 등장하는 우두머리! 졸개를 부르고 돌진해요. 자세한 건 6쪽.`, compact: true },
       { t: 'gap', h: 6 },
       { t: 'p', text: '곰팡이와 닿으면 체력이 줄어요. 맞은 뒤에는 잠깐 깜빡이며 무적이에요.', size: 16 },
+      { t: 'p', text: '떡이 레벨업할수록(레벨 25부터) 곰팡이도 더 단단하고 아프고 많아져요!', size: 16, color: '#e0705a', bold: true },
     ],
   },
   {

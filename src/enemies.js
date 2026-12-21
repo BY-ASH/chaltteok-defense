@@ -1,7 +1,7 @@
 // 곰팡이 군단(적): 등장, 이동, 피해 처리
 import { CONFIG } from './config.js';
 import {
-  spawnInterval, spawnBatch, enemySpeedMultiplier, enemyHpMultiplier,
+  spawnInterval, spawnBatch, enemySpeedMultiplier, enemyHpMultiplier, enemyDamageMultiplier,
 } from './level.js';
 import { addPop, addRing, addText } from './effects.js';
 import { spawnGem } from './xp.js';
@@ -73,9 +73,9 @@ export function spawnEnemy(game, typeId) {
   e.boss = false;
   e.behavior = t.behavior;
   e.r = t.radius;
-  e.speed = t.speed * enemySpeedMultiplier(runTime);
-  e.maxHp = e.hp = t.hp * enemyHpMultiplier(runTime);
-  e.damage = t.damage;
+  e.speed = t.speed * enemySpeedMultiplier(runTime, game.level);
+  e.maxHp = e.hp = t.hp * enemyHpMultiplier(runTime, game.level);
+  e.damage = t.damage * enemyDamageMultiplier(game.level);
   e.flash = 0;
   e.orbCD = 0;
   e.boomCD = 0;
@@ -103,8 +103,8 @@ export function updateSpawning(game, dt) {
 
   game.spawnTimer -= dt;
   if (game.spawnTimer > 0) return;
-  game.spawnTimer += spawnInterval(game.runTime) * (game.boss ? BOSS.spawnSlow : 1);
-  const n = spawnBatch(game.runTime);
+  game.spawnTimer += spawnInterval(game.runTime, game.level) * (game.boss ? BOSS.spawnSlow : 1);
+  const n = spawnBatch(game.runTime, game.level);
   for (let i = 0; i < n; i++) spawnEnemy(game, pickType(game.runTime));
 }
 
@@ -125,8 +125,8 @@ export function spawnBoss(game) {
   e.y = Math.max(t.radius, game.cam.y - t.radius - 30);
   e.vx = e.vy = 0;
   e.speed = t.speed;
-  e.maxHp = e.hp = t.hp * (1 + BOSS.hpPerBoss * game.bossIndex);
-  e.damage = t.damage;
+  e.maxHp = e.hp = t.hp * (1 + BOSS.hpPerBoss * game.bossIndex) * enemyHpMultiplier(0, game.level);
+  e.damage = t.damage * enemyDamageMultiplier(game.level);
   e.flash = 0;
   e.orbCD = e.boomCD = e.slowT = e.skillCD = 0;
   e.phase = 0;
@@ -264,6 +264,12 @@ export function updateEnemies(game, dt) {
       const d = Math.hypot(dx, dy) || 1;
       let mx = (dx / d) * e.speed;
       let my = (dy / d) * e.speed;
+      if (e.behavior === 'zigzag') {
+        // 날쌘 곰팡이: 다가오면서 좌우로 흔들려요
+        const w = Math.sin(e.phase * 0.7) * TYPES[e.type].zigzag * e.speed;
+        mx += (-dy / d) * w;
+        my += (dx / d) * w;
+      }
 
       // 서로 겹치지 않게 살짝 밀어내기
       if (sep > 0) {
@@ -319,6 +325,17 @@ export function killEnemy(game, e) {
     return;
   }
   spawnGem(game, e.x, e.y, TYPES[e.type].xp); // 경험치 구슬 떨구기
+  const split = TYPES[e.type].split;
+  if (split) { // 분열 곰팡이: 작은 곰팡이로 갈라져요
+    for (let i = 0; i < split.count; i++) {
+      const m = spawnEnemy(game, split.type);
+      if (!m) break;
+      const a = (i / split.count) * Math.PI * 2 + Math.random();
+      m.x = e.x + Math.cos(a) * 16;
+      m.y = e.y + Math.sin(a) * 16;
+      m.entered = true;
+    }
+  }
 }
 
 // 모든 적을 한 번에 없애기(처치 수에는 안 셈, 경험치도 없음)

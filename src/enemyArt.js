@@ -4,7 +4,7 @@
 import { CONFIG } from './config.js';
 
 const EYE = '#45344a';
-const FUZZ_COUNT = { spore: 7, blob: 12, lump: 16, boss: 24 };
+const FUZZ_COUNT = { spore: 7, blob: 12, lump: 16, boss: 24, swift: 9, splitter: 14 };
 
 // 상태별 색: 보통 / 맞았을 때(하얗게) / 얼었을 때(하늘색)
 function palette(type, variant) {
@@ -179,6 +179,42 @@ const ART = {
     eyes(g, r, pal, 'sleepy', 0.3, 0.12);
     mouth(g, r, pal, 'wavy');
   },
+};
+
+// 날쌘 곰팡이: 뒤로 속도선이 흩날리는 주황 곰팡이
+ART.swift = function swift(g, r, pal) {
+  g.strokeStyle = pal.shade;
+  g.lineCap = 'round';
+  g.lineWidth = Math.max(1.2, r * 0.13);
+  for (const [dy, len] of [[-0.5, 0.9], [0, 1.2], [0.5, 0.8]]) {
+    g.beginPath();
+    g.moveTo(-r * 1.05, dy * r);
+    g.lineTo(-r * (1.05 + len * 0.5), dy * r);
+    g.stroke();
+  }
+  fuzzyBody(g, r, FUZZ_COUNT.swift, pal, 0.28);
+  spots(g, r, pal, [[0.4, 0.4, 0.13], [-0.45, 0.3, 0.1], [0.1, -0.6, 0.08]]);
+  shine(g, r);
+  eyes(g, r, pal, 'angry', 0.32, 0.18);
+  mouth(g, r, pal, 'grumpy');
+};
+
+// 분열 곰팡이: 가운데에 꿰맨 줄이 있는 겨자색 곰팡이(곧 둘로 갈라질 것처럼)
+ART.splitter = function splitter(g, r, pal) {
+  fuzzyBody(g, r, FUZZ_COUNT.splitter, pal, 0.22);
+  spots(g, r, pal, [[-0.55, 0.3, 0.11], [0.55, 0.25, 0.1], [-0.35, -0.55, 0.08], [0.4, -0.5, 0.09]]);
+  shine(g, r);
+  g.strokeStyle = pal.shade;
+  g.lineWidth = Math.max(1.2, r * 0.09);
+  g.lineCap = 'round';
+  g.setLineDash([r * 0.16, r * 0.14]);
+  g.beginPath();
+  g.moveTo(0, -r * 0.8);
+  g.lineTo(0, r * 0.85);
+  g.stroke();
+  g.setLineDash([]);
+  eyes(g, r, pal, 'angry', 0.4, 0.14);
+  mouth(g, r, pal, 'wavy');
 };
 
 // (왕곰팡이는 위 ART 에 이어서 아래에서 추가해요)

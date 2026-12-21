@@ -179,6 +179,40 @@ export const CONFIG = {
       weight: 0,
       weightPerStep: 0,
     },
+    // 날쌘 곰팡이: 빠르고 약하지만 좌우로 흔들리며 다가와서 맞히기 어려워요
+    swift: {
+      name: '날쌘 곰팡이',
+      behavior: 'zigzag',
+      zigzag: 0.9, // 옆으로 흔들리는 세기
+      radius: 11,
+      speed: 118,
+      hp: 15,
+      damage: 9,
+      color: '#f4a46b',
+      shade: '#df8a50',
+      spot: '#fbd0ae',
+      startTime: 35,
+      xp: 3,
+      weight: 2,
+      weightPerStep: 0.3,
+    },
+    // 분열 곰팡이: 쓰러지면 동글곰팡이 둘로 갈라져요
+    splitter: {
+      name: '분열 곰팡이',
+      behavior: 'chase',
+      split: { type: 'blob', count: 2 },
+      radius: 19,
+      speed: 55,
+      hp: 45,
+      damage: 12,
+      color: '#e6cf6a',
+      shade: '#cdb44e',
+      spot: '#f2e39a',
+      startTime: 80,
+      xp: 5,
+      weight: 1.2,
+      weightPerStep: 0.35,
+    },
     lump: {
       name: '곰팡이 덩어리', // 탱커형: 느리지만 단단함
       behavior: 'chase',
@@ -199,6 +233,15 @@ export const CONFIG = {
   // ---------------- 난이도(생존 시간에 따라 올라감) ----------------
   difficulty: {
     stepSeconds: 30, // 이 시간마다 난이도가 1단계 올라가요(중간값도 부드럽게 반영)
+    // 떡의 레벨이 levelStart 를 넘으면 곰팡이가 레벨마다 조금씩 더 강해져요(떡이 너무 강해져도 긴장감 유지)
+    levelStart: 25,
+    hpPerLevel: 0.07, // 레벨당 체력 +7%
+    speedPerLevel: 0.004, // 레벨당 속도 +0.4%
+    speedMaxBonus: 0.5, // 속도 보너스 상한(+50%)
+    damagePerLevel: 0.055, // 레벨당 주는 피해 +5.5%
+    damageMaxBonus: 6, // 피해 보너스 상한(+600%)
+    countPerLevel: 0.08, // 레벨당 한 번에 나오는 수 증가
+    intervalPerLevel: 0.02, // 레벨당 등장 간격 단축
   },
 
   // ---------------- 적 등장 규칙 ----------------
@@ -206,7 +249,7 @@ export const CONFIG = {
   spawn: {
     baseInterval: 0.9, // 시작할 때 등장 간격
     intervalDecay: 0.955, // 단계마다 간격에 곱함(작을수록 빨리 촘촘해짐)
-    minInterval: 0.3, // 등장 간격 하한
+    minInterval: 0.2, // 등장 간격 하한
     batchBase: 1, // 한 번에 나오는 수(시작)
     batchPerStep: 0.12, // 단계마다 한 번에 나오는 수 증가량
     speedPerStep: 0.03, // 단계마다 적 속도 +3%
