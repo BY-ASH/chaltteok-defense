@@ -3,7 +3,7 @@ import { CONFIG } from './config.js';
 import {
   spawnInterval, spawnBatch, enemySpeedMultiplier, enemyHpMultiplier, enemyDamageMultiplier,
 } from './level.js';
-import { addPop, addRing, addText } from './effects.js';
+import { addPop, addRing, addText, addSpark } from './effects.js';
 import { spawnGem } from './xp.js';
 import { sfx } from './audio.js';
 import { inView } from './camera.js';
@@ -131,8 +131,8 @@ export function updateSpawning(game, dt) {
 }
 
 // ---------------- 보스: 왕곰팡이 ----------------
-function showBanner(game, text, color) {
-  game.banner = { text, color, t: BOSS.bannerTime };
+function showBanner(game, text, color, icon = '') {
+  game.banner = { text, color, t: BOSS.bannerTime, icon };
 }
 
 // 화면 위쪽 바깥에서 등장. kind: 'mini'(작은 왕곰팡이) | 'stage'(스테이지 보스)
@@ -167,7 +167,7 @@ export function spawnBoss(game, kind = 'stage') {
   game.boss = e;
   if (mini) game.miniIndex++;
   else game.stageBossSpawned = true;
-  showBanner(game, mini ? `${t.name} 등장!` : `${t.name} 등장!!`, mini ? '#3f9b8f' : '#c0507a');
+  showBanner(game, mini ? `${t.name} 등장!` : `${t.name} 등장!!`, mini ? '#3f9b8f' : '#c0507a', 'crown');
   sfx('bossAppear');
   vibrate(mini ? [50, 40, 80] : [80, 50, 120, 50, 160]);
   addRing(game, e.x, e.y, mini ? 120 : 160, t.color);
@@ -452,6 +452,7 @@ export function killEnemy(game, e) {
   game.kills++;
   sfx('kill');
   addPop(game, e.x, e.y, e.r, TYPES[e.type].color);
+  addSpark(game, e.x, e.y, '#fff3c4', e.boss ? 10 : 3, e.boss ? 260 : 150, 3, 0.45, true); // 퐁! 하고 별이 튀어요
   if (e.boss) {
     onBossKilled(game, e);
     return;

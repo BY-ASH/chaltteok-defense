@@ -53,6 +53,7 @@ export function createPlayer(meta = null, dish = null) {
   p.shieldRegen = 0; // 5초에 최대 체력의 몇 %씩 보호막이 차오르는지
   p.bigMul = 1; // 보스·큰 곰팡이에게 주는 피해 배율
   p.itemMul = 1; // 아이템 등장 간격 배율(작을수록 자주)
+  p.cheerTimer = 0; // 기쁜 표정을 짓는 남은 시간(레벨업·보상)
   p.spicyTimer = 0; // 떡볶이 아이템(매운맛) 남은 시간
   p.luck = 0; // 영구 능력치 '행운' 레벨(좋은 카드 확률)
   giveStartWeapons(p);
@@ -168,6 +169,7 @@ export function updatePlayer(game, dt, input) {
   p.hurtTimer = Math.max(0, p.hurtTimer - dt);
   p.hasteTimer = Math.max(0, p.hasteTimer - dt);
   p.spicyTimer = Math.max(0, p.spicyTimer - dt);
+  p.cheerTimer = Math.max(0, p.cheerTimer - dt);
   if (p.giantTimer > 0) {
     p.giantTimer -= dt;
     // 작아지는 순간에 곰팡이 한가운데일 수 있으니 잠깐 무적

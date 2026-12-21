@@ -88,5 +88,6 @@ export function levelUpEffects(game) {
   addRing(game, p.x, p.y, 120, '#ffcf8a');
   addText(game, p.x, p.y - p.r - 14, 'LEVEL UP!', '#ff8fab');
   sfx('levelup');
+  p.cheerTimer = 1.2;
   if (X.levelUpHeal > 0) p.hp = Math.min(p.maxHp, p.hp + X.levelUpHeal);
 }

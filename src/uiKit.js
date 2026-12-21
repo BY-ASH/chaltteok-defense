@@ -3,12 +3,12 @@ import { CONFIG } from './config.js';
 
 export const W = CONFIG.view.width;
 export const H = CONFIG.view.height;
-export const FONT = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+export const FONT = '"Jua", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
 export const TEXT = '#6b4f45';
 export const TEXT_SOFT = '#a4857a';
 
 export function text(ctx, str, x, y, size, color = TEXT, align = 'center', weight = 'bold') {
-  ctx.font = `${weight} ${size}px ${FONT}`;
+  ctx.font = `${size}px ${FONT}`;
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
@@ -85,10 +85,10 @@ export function drawLock(ctx, x, y, s, color = '#a4857a') {
 // 한 줄에 들어가게 글자 크기를 줄여서 쓰기
 export function fitText(ctx, str, x, y, size, color, maxW, align = 'left', weight = 'bold') {
   let s = size;
-  ctx.font = `${weight} ${s}px ${FONT}`;
+  ctx.font = `${s}px ${FONT}`;
   while (s > 9 && ctx.measureText(str).width > maxW) {
     s -= 1;
-    ctx.font = `${weight} ${s}px ${FONT}`;
+    ctx.font = `${s}px ${FONT}`;
   }
   text(ctx, str, x, y, s, color, align, weight);
 }

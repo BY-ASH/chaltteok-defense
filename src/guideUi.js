@@ -8,7 +8,7 @@ import { STORY, QUICK, MANUAL } from './guideData.js';
 
 const W = CONFIG.view.width;
 const H = CONFIG.view.height;
-const FONT = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+const FONT = '"Jua", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
 const TEXT = '#6b4f45';
 const SOFT = '#a4857a';
 const ACCENT = '#e8a594';
@@ -26,7 +26,7 @@ export const GUIDE_LAYOUT = {
 };
 
 function t(ctx, str, x, y, size, color = TEXT, align = 'left', weight = 'bold') {
-  ctx.font = `${weight} ${size}px ${FONT}`;
+  ctx.font = `${size}px ${FONT}`;
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
@@ -296,13 +296,13 @@ function layout(ctx, blocks, x, w, y0, time, dry) {
       y += 44;
     } else if (b.t === 'p') {
       const size = b.size || 18;
-      ctx.font = `${b.bold ? 'bold' : 'normal'} ${size}px ${FONT}`;
+      ctx.font = `${size}px ${FONT}`;
       const lines = wrap(ctx, b.text, w);
       const lh = Math.round(size * 1.55);
       if (!dry) lines.forEach((ln, i) => t(ctx, ln, x, y + lh / 2 + i * lh, size, b.color || TEXT, 'left', b.bold ? 'bold' : 'normal'));
       y += lines.length * lh + 12;
     } else if (b.t === 'key') {
-      ctx.font = `normal 19px ${FONT}`;
+      ctx.font = `19px ${FONT}`;
       const lines = wrap(ctx, b.text, w - 90);
       const hh = Math.max(38, lines.length * 27);
       if (!dry) {
@@ -320,7 +320,7 @@ function layout(ctx, blocks, x, w, y0, time, dry) {
       const tw = w - iconW - 10;
       const ts = compact ? 16 : 18; // 설명 글자 크기
       const lh = compact ? 22 : 26;
-      ctx.font = `normal ${ts}px ${FONT}`;
+      ctx.font = `${ts}px ${FONT}`;
       const lines = wrap(ctx, b.text, tw);
       const hh = Math.max(compact ? 56 : 78, (compact ? 30 : 36) + lines.length * lh);
       if (!dry) {
@@ -339,7 +339,7 @@ function layout(ctx, blocks, x, w, y0, time, dry) {
 
 // 제목이 길면 글자 크기를 줄여서 맞춰 그려요
 function fit(ctx, str, x, y, size, color, maxW, align = 'left') {
-  ctx.font = `bold ${size}px ${FONT}`;
+  ctx.font = `${size}px ${FONT}`;
   const w = ctx.measureText(str).width;
   t(ctx, str, x, y, w > maxW ? Math.max(11, Math.floor((size * maxW) / w)) : size, color, align);
 }

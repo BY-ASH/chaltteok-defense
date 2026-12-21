@@ -23,13 +23,13 @@ export function addText(game, x, y, text, color) {
 }
 
 // 반짝이는 작은 알갱이들이 사방으로 튀어요(스킬을 화려하게)
-export function addSpark(game, x, y, color, n = 12, speed = 240, size = 4, dur = 0.6) {
+export function addSpark(game, x, y, color, n = 12, speed = 240, size = 4, dur = 0.6, star = false) {
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2;
     const v = speed * (0.35 + Math.random() * 0.65);
     addEffect(game, {
       kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color,
-      size: size * (0.6 + Math.random() * 0.8), dur: dur * (0.6 + Math.random() * 0.6),
+      size: size * (0.6 + Math.random() * 0.8), dur: dur * (0.6 + Math.random() * 0.6), star,
     });
   }
 }

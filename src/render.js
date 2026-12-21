@@ -11,7 +11,9 @@ import { audio } from './audio.js';
 import { drawEnemy } from './enemyArt.js';
 import { inView } from './camera.js';
 import { stageMaxLevel } from './stage.js';
-import { themeOf, buildTile } from './themes.js';
+import { themeOf, themeIndex, buildTile } from './themes.js';
+import { drawProps, drawAmbient, drawTitleScene } from './decor.js';
+import { drawCardIcon, cardColor } from './icons.js';
 import { totalGearLevels, skinOpen, dishOpen, DISHES, starsOf, totalStars, pointsLeft } from './meta.js';
 import { drawGearWear } from './gearWear.js';
 import { drawStars, drawLock, button as uiButton } from './uiKit.js';
@@ -19,7 +21,7 @@ import { drawStars, drawLock, button as uiButton } from './uiKit.js';
 // W, H = 화면(세로 9:16) 크기. 버튼·HUD는 화면 좌표, 떡·곰팡이는 맵 좌표(카메라만큼 옮겨 그림)
 const { width: W, height: H } = CONFIG.view;
 const { width: MW, height: MH } = CONFIG.map;
-const FONT = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+const FONT = '"Jua", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
 const TEXT = '#6b4f45';
 const TEXT_SOFT = '#a4857a';
 
@@ -129,7 +131,7 @@ export function drawPlainFloor(ctx, theme) {
 }
 
 function text(ctx, str, x, y, size, color = TEXT, align = 'center', weight = 'bold') {
-  ctx.font = `${weight} ${size}px ${FONT}`;
+  ctx.font = `${size}px ${FONT}`;
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
@@ -138,7 +140,7 @@ function text(ctx, str, x, y, size, color = TEXT, align = 'center', weight = 'bo
 
 // 글자가 칸(maxW)보다 길면 글자 크기를 줄여서 맞춰 그려요
 function fitText(ctx, str, x, y, size, color, maxW, align = 'left', weight = 'bold') {
-  ctx.font = `${weight} ${size}px ${FONT}`;
+  ctx.font = `${size}px ${FONT}`;
   const w = ctx.measureText(str).width;
   const fitted = w > maxW ? Math.max(11, Math.floor((size * maxW) / w)) : size;
   text(ctx, str, x, y, fitted, color, align, weight);
@@ -209,6 +211,7 @@ function drawPlayer(ctx, game) {
     squash,
     lookX: p.lookX,
     hurt: p.hurtTimer > 0,
+    happy: p.cheerTimer > 0, // 레벨업·보상 때 활짝 웃어요
     blink: eyeBlink(game.time),
     walk: p.moving ? p.walkPhase : 0,
   });
@@ -320,6 +323,12 @@ function drawGems(ctx, game) {
     ctx.beginPath();
     ctx.arc(g.x - r * 0.3, g.y - r * 0.35 + bob, r * 0.22, 0, Math.PI * 2);
     ctx.fill();
+    if (g.value >= 3) { // 큰 구슬은 분홍 고명이 올라가요
+      ctx.fillStyle = '#ff9fb5';
+      ctx.beginPath();
+      ctx.arc(g.x + r * 0.35, g.y + r * 0.05 + bob, r * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 }
 
@@ -524,8 +533,19 @@ function drawEffects(ctx, game) {
       text(ctx, e.text, e.x, e.y - k * 30, 16, e.color);
     } else if (e.kind === 'spark') {
       ctx.fillStyle = e.color;
+      const sr = Math.max(0.5, e.size * (1 - k * 0.6));
       ctx.beginPath();
-      ctx.arc(e.x, e.y, Math.max(0.5, e.size * (1 - k * 0.6)), 0, Math.PI * 2);
+      if (e.star) { // 별 모양 반짝이
+        for (let i = 0; i < 10; i++) {
+          const a = -Math.PI / 2 + (i * Math.PI) / 5 + k * 2;
+          const rr = i % 2 ? sr * 0.5 : sr * 1.5;
+          if (i === 0) ctx.moveTo(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr);
+          else ctx.lineTo(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr);
+        }
+        ctx.closePath();
+      } else {
+        ctx.arc(e.x, e.y, sr, 0, Math.PI * 2);
+      }
       ctx.fill();
     } else if (e.kind === 'bolt') {
       const pts = e.pts;
@@ -612,7 +632,7 @@ function drawHud(ctx, game) {
   for (const w of p.weaponList) {
     const def = CONFIG.weapons[w.id];
     const label = `${def.name} ${w.level}`;
-    ctx.font = `bold 13px ${FONT}`;
+    ctx.font = `13px ${FONT}`;
     const pw = ctx.measureText(label).width + 22;
     ctx.fillStyle = def.color;
     ctx.globalAlpha = 0.85;
@@ -627,8 +647,16 @@ function drawHud(ctx, game) {
   // 보스 체력바(왕곰팡이가 있을 때)
   const boss = game.boss;
   if (boss && boss.alive) {
-    text(ctx, boss.mini ? CONFIG.enemies[boss.type].name : `스테이지 보스 · ${CONFIG.enemies[boss.type].name}`, 20, 203, 15, boss.mini ? '#3f9b8f' : '#8a4a9a', 'left');
-    roundBar(ctx, 20, 214, W - 40, 14, boss.hp / boss.maxHp, 'rgba(255,255,255,0.8)', boss.mini ? '#6fc4b8' : '#b479d8');
+    const bn = boss.mini ? CONFIG.enemies[boss.type].name : `스테이지 보스 · ${CONFIG.enemies[boss.type].name}`;
+    ctx.font = `15px ${FONT}`;
+    const pw = ctx.measureText(bn).width + 46;
+    ctx.fillStyle = 'rgba(255,255,255,0.88)'; // 이름표
+    ctx.beginPath();
+    ctx.roundRect(18, 188, pw, 26, 13);
+    ctx.fill();
+    drawCrownIcon(ctx, 34, 202, 8);
+    text(ctx, bn, 48, 202, 15, boss.mini ? '#3f9b8f' : '#8a4a9a', 'left');
+    roundBar(ctx, 20, 222, W - 40, 14, boss.hp / boss.maxHp, 'rgba(255,255,255,0.8)', boss.mini ? '#6fc4b8' : '#b479d8');
   }
 
   if (CONFIG.debug.showFps) {
@@ -680,6 +708,8 @@ export function drawTitle(ctx, game) {
   drawPlainFloor(ctx, themeOf(game.stage));
   const L = TITLE_LAYOUT;
   const meta = game.meta;
+
+  drawTitleScene(ctx, game.time, L.preview.x, L.preview.y); // 시루 받침 + 김 + 반짝이
 
   // 제목 양옆에서 통통 뛰는 떡들(꾸밈)
   const open = SKINS.filter((sk) => skinOpen(meta, sk));
@@ -765,6 +795,7 @@ export function drawGame(ctx, game) {
   ctx.save();
   ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
   drawFloor(ctx, cam, themeOf(game.stage));
+  drawProps(ctx, cam, themeIndex(game.stage)); // 테마 소품(절구·팥 더미 …)
   drawMoveTarget(ctx, game);
   drawWeaponsUnder(ctx, game); // 식혜 웅덩이
   drawGems(ctx, game);
@@ -778,6 +809,8 @@ export function drawGame(ctx, game) {
   drawSkillsOver(ctx, game); // 꽃잎 회오리
   drawEffects(ctx, game);
   ctx.restore();
+
+  drawAmbient(ctx, game.time, themeIndex(game.stage)); // 둥둥 떠다니는 가루
 
   // 2) 화면 전체 색 효과
   if (game.flash) {
@@ -873,19 +906,58 @@ function drawLevelUp(ctx, game) {
     ctx.strokeStyle = rar.color;
     ctx.lineWidth = card.special ? 7 : 3 + card.rarity * 2;
     ctx.stroke();
-    // 왼쪽 등급 색 띠
+    // 왼쪽 그림 칸(등급 색 링 + 카드 그림)
+    const ix = b.x + 66;
+    const iy = b.y + b.h / 2;
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath();
+    ctx.arc(ix, iy, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha *= 0.22;
     ctx.fillStyle = rar.color;
     ctx.beginPath();
-    ctx.roundRect(b.x + 14, b.y + 18, 8, b.h - 36, 4);
+    ctx.arc(ix, iy, 46, 0, Math.PI * 2);
     ctx.fill();
+    ctx.globalAlpha = locked ? 0.6 : 1;
+    drawCardIcon(ctx, card.id, ix, iy, 36, cardColor(card.id, rar.color));
+    if (card.special || card.rarity === 2) { // 영웅·특수 카드는 반짝이가 맴돌아요
+      for (let k = 0; k < 3; k++) {
+        const a = game.time * 1.6 + (k * Math.PI * 2) / 3;
+        ctx.fillStyle = '#ffe08a';
+        ctx.beginPath();
+        ctx.arc(ix + Math.cos(a) * 52, iy + Math.sin(a) * 52, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     // 글자
-    text(ctx, info.name, b.x + 44, b.y + 44, 30, TEXT, 'left');
-    text(ctx, `${rar.name} · ${info.kind}`, b.x + b.w - 24, b.y + 38, 16, rar.color, 'right');
-    fitText(ctx, info.text, b.x + 44, b.y + 92, 20, TEXT, b.w - 70);
-    fitText(ctx, info.sub, b.x + 44, b.y + 128, 15, TEXT_SOFT, b.w - 70, 'left', 'normal');
+    text(ctx, info.name, b.x + 128, b.y + 42, 28, TEXT, 'left');
+    text(ctx, `${rar.name} · ${info.kind}`, b.x + b.w - 22, b.y + 36, 15, rar.color, 'right');
+    fitText(ctx, info.text, b.x + 128, b.y + 90, 19, TEXT, b.w - 156);
+    fitText(ctx, info.sub, b.x + 128, b.y + 126, 14, TEXT_SOFT, b.w - 156, 'left', 'normal');
     if (keys) text(ctx, `[${i + 1}]`, b.x + b.w - 24, b.y + b.h - 26, 18, TEXT_SOFT, 'right');
     ctx.globalAlpha = 1;
   });
+}
+
+// 작은 왕관 그림
+function drawCrownIcon(ctx, x, y, s) {
+  ctx.fillStyle = '#f0c24a';
+  ctx.beginPath();
+  ctx.moveTo(x - s, y + s * 0.6);
+  ctx.lineTo(x - s * 1.05, y - s * 0.6);
+  ctx.lineTo(x - s * 0.45, y - s * 0.1);
+  ctx.lineTo(x, y - s * 0.9);
+  ctx.lineTo(x + s * 0.45, y - s * 0.1);
+  ctx.lineTo(x + s * 1.05, y - s * 0.6);
+  ctx.lineTo(x + s, y + s * 0.6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#ff9fb5';
+  for (const dx of [-0.6, 0, 0.6]) {
+    ctx.beginPath();
+    ctx.arc(x + dx * s, y + s * 0.2, s * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 // 화면 가운데 큰 안내 글자(보스 등장·처치): 톡 튀어나왔다가 사라져요
@@ -899,11 +971,19 @@ function drawBanner(ctx, game) {
   ctx.globalAlpha = fade;
   ctx.translate(W / 2, 380);
   ctx.scale(0.7 + 0.3 * pop + 0.04 * Math.sin(game.time * 12), 0.7 + 0.3 * pop);
-  ctx.fillStyle = 'rgba(255,255,255,0.86)';
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
   ctx.beginPath();
   ctx.roundRect(-230, -44, 460, 88, 44);
   ctx.fill();
-  text(ctx, b.text, 0, 0, 34, b.color);
+  if (b.icon === 'crown') { // 보스 이름표: 색 테두리 + 왕관
+    ctx.strokeStyle = b.color;
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    drawCrownIcon(ctx, -188, -2, 17);
+    text(ctx, b.text, 16, 0, 32, b.color);
+  } else {
+    text(ctx, b.text, 0, 0, 34, b.color);
+  }
   ctx.restore();
 }
 

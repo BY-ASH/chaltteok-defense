@@ -130,7 +130,12 @@ export function drawTtokFace(ctx, x, cy, r, s = {}) {
 
   for (const side of [-1, 1]) {
     const exx = x + side * r * 0.36 + ex;
-    if (s.hurt) {
+    if (s.happy && !s.hurt) {
+      // 기쁠 때: 활짝 웃는 ^ ^ 눈
+      ctx.beginPath();
+      ctx.arc(exx, eyeY + r * 0.08, r * 0.1, Math.PI * 1.08, Math.PI * 1.92);
+      ctx.stroke();
+    } else if (s.hurt) {
       // 맞았을 때 > < 눈
       ctx.beginPath();
       ctx.moveTo(exx - side * r * 0.1, eyeY - r * 0.09);
@@ -165,6 +170,12 @@ export function drawTtokFace(ctx, x, cy, r, s = {}) {
     ctx.fillStyle = '#c96a7a';
     ctx.beginPath();
     ctx.ellipse(x + ex, my + r * 0.04, r * 0.07, r * 0.09, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (s.happy) { // 활짝 벌린 웃음
+    ctx.fillStyle = '#c96a7a';
+    ctx.beginPath();
+    ctx.arc(x + ex, my - r * 0.02, r * 0.13, 0.05 * Math.PI, 0.95 * Math.PI);
+    ctx.closePath();
     ctx.fill();
   } else {
     // ω 모양

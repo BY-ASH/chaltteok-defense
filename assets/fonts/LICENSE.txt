@@ -1,0 +1,3 @@
+Jua (주아체) — Google Fonts, SIL Open Font License 1.1
+https://fonts.google.com/specimen/Jua
+게임에 쓰인 글자만 담은 조각 파일입니다(tools/make_font.py 로 다시 만들 수 있어요).

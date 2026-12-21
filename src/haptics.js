@@ -17,6 +17,7 @@ export function setVibOn(on) {
 // ms 또는 [울림, 쉼, 울림…] 패턴
 export function vibrate(pattern) {
   if (!haptics.on || !vibSupported()) return;
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; // 화면을 한 번 만지기 전에는 브라우저가 진동을 막아요
   try {
     navigator.vibrate(pattern);
   } catch {

@@ -61,7 +61,14 @@ function shine(g, r) {
 
 // 눈: mood = 'angry'(찡그린 눈썹) | 'sleepy'(반쯤 감김) | 'plain'
 function eyes(g, r, pal, mood, gap = 0.34, size = 0.15) {
-  const er = r * size;
+  const er = r * size * 1.22; // 눈을 크게(귀엽게)
+  // 볼터치
+  g.fillStyle = 'rgba(255, 140, 165, 0.38)';
+  for (const s of [-1, 1]) {
+    g.beginPath();
+    g.ellipse(s * r * (gap + 0.3), r * 0.22, r * 0.13, r * 0.08, 0, 0, Math.PI * 2);
+    g.fill();
+  }
   for (const s of [-1, 1]) {
     const x = s * r * gap;
     const y = -r * 0.02;
@@ -71,7 +78,10 @@ function eyes(g, r, pal, mood, gap = 0.34, size = 0.15) {
     g.fill();
     g.fillStyle = '#ffffff';
     g.beginPath();
-    g.arc(x - er * 0.3, y - er * 0.4, er * 0.38, 0, Math.PI * 2);
+    g.arc(x - er * 0.3, y - er * 0.4, er * 0.4, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.arc(x + er * 0.32, y + er * 0.38, er * 0.17, 0, Math.PI * 2); // 작은 반짝이
     g.fill();
 
     g.strokeStyle = pal.eye;
@@ -447,9 +457,19 @@ function magpieBody(g, r, pal) {
   g.lineTo(-r * 1.2, r * 0.1);
   g.closePath();
   g.fill();
-  for (const s of [-1, 1]) { // 날개
-    ellipse(g, s * r * 1.0, r * 0.02, r * 0.62, r * 0.3, pal.shade, s * 0.55);
-    ellipse(g, s * r * 1.1, r * 0.12, r * 0.25, r * 0.12, pal.spot, s * 0.55);
+  for (const s of [-1, 1]) { // 날개(활짝 펼친 모습)
+    ellipse(g, s * r * 1.0, -r * 0.2, r * 0.75, r * 0.3, pal.shade, s * -0.85);
+    ellipse(g, s * r * 1.25, -r * 0.55, r * 0.3, r * 0.13, '#7fb5e8', s * -0.85);
+    ellipse(g, s * r * 0.85, -r * 0.05, r * 0.28, r * 0.13, pal.spot, s * -0.85);
+  }
+  g.strokeStyle = pal.shade; // 머리 깃
+  g.lineWidth = Math.max(1.2, r * 0.1);
+  g.lineCap = 'round';
+  for (const dx of [-0.1, 0.12]) {
+    g.beginPath();
+    g.moveTo(dx * r, -r * 0.85);
+    g.lineTo(dx * r * 2.2, -r * 1.25);
+    g.stroke();
   }
   ellipse(g, 0, r * 0.06, r, r * 0.92, pal.shade);
   ellipse(g, 0, -r * 0.04, r * 0.94, r * 0.86, pal.body);

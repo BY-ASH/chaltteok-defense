@@ -107,7 +107,7 @@ export function buildTile(theme, scale) {
   g.fillStyle = theme.bg;
   g.fillRect(0, 0, gap, gap * 2);
   if (theme.deco === 'stripe') { // 무지개떡: 연한 색 띠
-    g.globalAlpha = 0.5;
+    g.globalAlpha = 0.3;
     for (let i = 0; i < 4; i++) {
       g.fillStyle = STRIPES[i];
       g.fillRect(0, i * (gap / 2), gap, gap / 2);

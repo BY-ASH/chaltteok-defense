@@ -101,6 +101,43 @@ const TRACKS = {
     lead: 'triangle',
     bassStep: 4,
   },
+  // 들판 산책: 잔잔하고 포근한 곡 (솔 장조, 느긋한 오음계) — 쑥 언덕·콩가루 들판·송편 찜솥·꿀 시럽 호수
+  field: {
+    bpm: 92,
+    chords: [[67, 71, 74], [64, 67, 71], [60, 64, 67], [62, 66, 69]],
+    bars: [0, 1, 2, 3, 0, 1, 2, 3],
+    melody: [
+      [79, 0, 83, 0, 86, 0, 83, 0],
+      [88, 0, 86, 0, 83, 0, 79, 0],
+      [84, 0, 88, 0, 86, 0, 84, 0],
+      [86, 0, 90, 0, 86, 0, 81, 0],
+      [83, 0, 86, 88, 86, 0, 83, 0],
+      [79, 0, 83, 0, 88, 0, 86, 83],
+      [84, 0, 88, 0, 91, 0, 88, 0],
+      [90, 0, 86, 0, 81, 0, 0, 0],
+    ],
+    lead: 'sine',
+    bassStep: 4,
+  },
+  // 별빛 밤: 몽환적이고 신비로운 곡 (라 단조, 높은 반짝임) — 흑임자 숲·무지개떡 언덕·별빛 떡나라
+  night: {
+    bpm: 84,
+    chords: [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62]],
+    bars: [0, 1, 2, 3, 0, 1, 2, 3],
+    melody: [
+      [81, 0, 0, 84, 0, 88, 0, 84],
+      [81, 0, 84, 0, 86, 0, 84, 0],
+      [88, 0, 84, 0, 79, 0, 84, 0],
+      [86, 0, 83, 0, 79, 0, 0, 0],
+      [93, 0, 88, 0, 84, 0, 88, 0],
+      [89, 0, 84, 0, 81, 0, 84, 0],
+      [91, 0, 88, 0, 84, 0, 79, 0],
+      [86, 0, 0, 83, 0, 79, 0, 0],
+    ],
+    lead: 'sine',
+    bassStep: 4,
+    sparkle: true,
+  },
   // 왕곰팡이: 빠르고 긴장되는 곡 (라단조 느낌)
   boss: {
     bpm: 146,
@@ -154,6 +191,8 @@ function scheduleStep(t) {
   // 멜로디
   const m = tr.melody[barIdx][inBar];
   if (m) note(t, eighth * 1.7, hz(m), tr.lead, tr.lead === 'square' ? 0.07 : 0.16);
+  // 별빛 밤: 높은 곳에서 별이 반짝이는 소리
+  if (tr.sparkle && inBar % 4 === 2) note(t, eighth * 2.2, hz(chord[(barIdx + inBar) % 3] + 24), 'sine', 0.05);
   // 박자: 4박마다 부드러운 박수
   if (curTrack === 'boss' && inBar % 2 === 0) hat(t, 0.05);
   step++;
@@ -187,7 +226,7 @@ function schedule() {
   }
 }
 
-// 지금 틀 곡 정하기: name = 'main' | 'boss' | null(조용), quiet = true 이면 작게
+// 지금 틀 곡 정하기: name = 'main' | 'field' | 'night' | 'boss' | null(조용), quiet = true 이면 작게
 export function setMusic(name, quiet = false) {
   const newDuck = quiet ? A.duckVolume : 1;
   if (name === wantTrack && newDuck === duck) return;

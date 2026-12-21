@@ -20,6 +20,8 @@ import {
   buyGear, sellGear, resetGear, starsFor, starsOf, pointsLeft, isStageOpen, skinOpen, dishOpen, DISHES, totalGearLevels,
 } from './meta.js';
 import { decadeOf } from './stage.js';
+import { WORLD } from './world.js';
+import { themeIndex } from './themes.js';
 import { STAGES_LAYOUT, drawStageSelect } from './stageUi.js';
 import { SETTINGS_LAYOUT, drawSettings } from './settingsUi.js';
 import { haptics, setVibOn, vibSupported, vibrate } from './haptics.js';
@@ -43,6 +45,11 @@ const PAGES = CONFIG.stage.count / CONFIG.stage.blockSize; // 스테이지 고�
 // ---------------- 캔버스 준비(세로 9:16 비율 유지 + 선명하게) ----------------
 //  화면에 들어가는 가장 큰 9:16 크기로 맞추고, 남는 공간은 여백(PC는 좌우, 길쭉한 폰은 위아래)으로 둬요.
 //  실제 픽셀 수도 화면 크기 × 기기 배율로 다시 맞춰서 흐려지지 않게 해요.
+// 귀여운 글씨체(주아체) 조각 파일을 미리 불러와요(없어도 기본 글씨체로 보여요)
+if (document.fonts) {
+  for (const face of document.fonts) face.load().catch(() => {});
+}
+
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 let renderScale = 1; // 게임 좌표 1 = 캔버스 픽셀 renderScale 개
@@ -256,12 +263,17 @@ function updateGuide() {
   }
 }
 
+// 스테이지 배경 테마에 맞는 곡 이름(config.world.music)
+function stageTrack(stage) {
+  return WORLD.music[themeIndex(stage)] || 'main';
+}
+
 // 상황에 맞는 음악 고르기: 보스가 있으면 긴장되는 곡, 일시정지·카드 선택 중엔 작게, 게임오버엔 조용히
 function updateMusic() {
   const s = game.state;
   if (s === 'gameover') setMusic(null);
   else if (s === 'play' || s === 'levelup' || s === 'paused') {
-    setMusic(game.boss && game.boss.alive ? 'boss' : 'main', s !== 'play');
+    setMusic(game.boss && game.boss.alive ? 'boss' : stageTrack(game.stage), s !== 'play'); // 보스가 있으면 보스곡, 아니면 배경 테마별 곡
   } else setMusic('main', s === 'gear' || s === 'clear' || s === 'settings' || s === 'stages');
 }
 
