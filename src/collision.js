@@ -8,6 +8,7 @@ export class SpatialGrid {
     this.cols = Math.ceil(width / cellSize) + this.pad * 2;
     this.rows = Math.ceil(height / cellSize) + this.pad * 2;
     this.cells = Array.from({ length: this.cols * this.rows }, () => []);
+    this.stamp = 0; // 큰 물체가 여러 칸에 있어도 한 번만 나오게 하는 표시
   }
 
   clear() {
@@ -24,7 +25,18 @@ export class SpatialGrid {
     return r < 0 ? 0 : r >= this.rows ? this.rows - 1 : r;
   }
 
+  // 칸보다 큰 물체(보스)는 걸친 모든 칸에 넣어서, 가장자리를 때려도 검사에 걸리게 해요.
   insert(obj) {
+    if (obj.r > this.cell * 0.5) {
+      const c0 = this.col(obj.x - obj.r);
+      const c1 = this.col(obj.x + obj.r);
+      const r0 = this.row(obj.y - obj.r);
+      const r1 = this.row(obj.y + obj.r);
+      for (let row = r0; row <= r1; row++) {
+        for (let col = c0; col <= c1; col++) this.cells[row * this.cols + col].push(obj);
+      }
+      return;
+    }
     this.cells[this.row(obj.y) * this.cols + this.col(obj.x)].push(obj);
   }
 
@@ -32,6 +44,7 @@ export class SpatialGrid {
   // 정확한 거리 비교는 부르는 쪽에서 해요.
   query(x, y, r, out) {
     out.length = 0;
+    const st = ++this.stamp;
     const c0 = this.col(x - r);
     const c1 = this.col(x + r);
     const r0 = this.row(y - r);
@@ -40,7 +53,12 @@ export class SpatialGrid {
       const base = row * this.cols;
       for (let col = c0; col <= c1; col++) {
         const cell = this.cells[base + col];
-        for (let i = 0; i < cell.length; i++) out.push(cell[i]);
+        for (let i = 0; i < cell.length; i++) {
+          const o = cell[i];
+          if (o.qs === st) continue; // 이미 담은 물체(여러 칸에 걸친 보스)
+          o.qs = st;
+          out.push(o);
+        }
       }
     }
     return out;

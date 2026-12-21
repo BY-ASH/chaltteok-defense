@@ -3,12 +3,13 @@ import { CONFIG } from './config.js';
 import {
   spawnInterval, spawnBatch, enemySpeedMultiplier, enemyHpMultiplier,
 } from './level.js';
-import { addPop } from './effects.js';
+import { addPop, addRing, addText } from './effects.js';
 import { spawnGem } from './xp.js';
 import { inView } from './camera.js';
 
 const TYPES = CONFIG.enemies;
-const TYPE_IDS = Object.keys(TYPES);
+const TYPE_IDS = Object.keys(TYPES).filter((id) => !TYPES[id].isBoss); // 일반 곰팡이(보스 제외)
+const BOSS = CONFIG.boss;
 const SIKHYE_SLOW = CONFIG.weapons.sikhye.slow;
 const { width: VW, height: VH } = CONFIG.view;
 
@@ -18,7 +19,8 @@ export const MAX_ENEMY_RADIUS = Math.max(...TYPE_IDS.map((id) => TYPES[id].radiu
 // 풀에서 쓸 빈 적 객체
 export function makeEnemy() {
   return {
-    alive: false, type: 'spore', behavior: 'chase', boss: false,
+    alive: false, type: 'spore', behavior: 'chase', boss: false, qs: 0,
+    bossState: 'chase', stateT: 0, summonT: 0, chargeT: 0, dirX: 0, dirY: 1, // 보스 전용
     x: 0, y: 0, vx: 0, vy: 0, r: 10,
     hp: 1, maxHp: 1, speed: 0, damage: 0,
     flash: 0, // 맞았을 때 하얗게 번쩍이는 시간
@@ -93,11 +95,123 @@ export function spawnEnemy(game, typeId) {
 }
 
 export function updateSpawning(game, dt) {
+  // 보스 등장 시간이 되면 왕곰팡이 등장(한 번에 한 마리)
+  if (!game.boss && game.runTime >= game.nextBossTime) spawnBoss(game);
+
   game.spawnTimer -= dt;
   if (game.spawnTimer > 0) return;
-  game.spawnTimer += spawnInterval(game.runTime);
+  game.spawnTimer += spawnInterval(game.runTime) * (game.boss ? BOSS.spawnSlow : 1);
   const n = spawnBatch(game.runTime);
   for (let i = 0; i < n; i++) spawnEnemy(game, pickType(game.runTime));
+}
+
+// ---------------- 보스: 왕곰팡이 ----------------
+function showBanner(game, text, color) {
+  game.banner = { text, color, t: BOSS.bannerTime };
+}
+
+// 화면 위쪽 바깥에서 등장. 나올 때마다 체력이 더 많아져요
+export function spawnBoss(game) {
+  const t = TYPES.boss;
+  const e = game.enemies.acquire();
+  e.type = 'boss';
+  e.boss = true;
+  e.behavior = 'chase';
+  e.r = t.radius;
+  e.x = game.cam.x + 120 + Math.random() * (CONFIG.view.width - 240);
+  e.y = Math.max(t.radius, game.cam.y - t.radius - 30);
+  e.vx = e.vy = 0;
+  e.speed = t.speed;
+  e.maxHp = e.hp = t.hp * (1 + BOSS.hpPerBoss * game.bossIndex);
+  e.damage = t.damage;
+  e.flash = 0;
+  e.orbCD = e.boomCD = e.slowT = e.skillCD = 0;
+  e.phase = 0;
+  e.entered = true;
+  e.bossState = 'chase';
+  e.stateT = 0;
+  e.summonT = BOSS.summon.every * 0.6;
+  e.chargeT = BOSS.charge.every * 0.8;
+  game.boss = e;
+  game.bossIndex++;
+  game.nextBossTime = Infinity; // 처치할 때까지 다음 보스는 안 나와요
+  showBanner(game, '왕곰팡이 등장!!', '#c0507a');
+  addRing(game, e.x, e.y, 160, '#b99edf');
+  return e;
+}
+
+// 왕곰팡이 움직임: 따라오기 → 졸개 소환 → (경고) 돌진
+function updateBoss(game, e, dt, slow) {
+  const p = game.player;
+  const half = e.r;
+  if (e.bossState === 'chase') {
+    const dx = p.x - e.x;
+    const dy = p.y - e.y;
+    const d = Math.hypot(dx, dy) || 1;
+    e.x += (dx / d) * e.speed * dt * slow;
+    e.y += (dy / d) * e.speed * dt * slow;
+    e.summonT -= dt;
+    e.chargeT -= dt;
+    if (e.summonT <= 0) {
+      e.summonT = BOSS.summon.every;
+      for (let i = 0; i < BOSS.summon.count; i++) {
+        const m = spawnEnemy(game, BOSS.summon.type);
+        if (!m) break;
+        const a = (i / BOSS.summon.count) * Math.PI * 2 + Math.random();
+        m.x = e.x + Math.cos(a) * (e.r + 16);
+        m.y = e.y + Math.sin(a) * (e.r + 16);
+      }
+      addRing(game, e.x, e.y, e.r + 50, '#c3a6ec');
+    }
+    if (e.chargeT <= 0) {
+      e.bossState = 'telegraph';
+      e.stateT = BOSS.charge.telegraph;
+    }
+  } else if (e.bossState === 'telegraph') {
+    // 경고 동안 떡 쪽을 조준(마지막 0.25초는 방향 고정 → 피할 틈)
+    e.stateT -= dt;
+    if (e.stateT > 0.25) {
+      const dx = p.x - e.x;
+      const dy = p.y - e.y;
+      const d = Math.hypot(dx, dy) || 1;
+      e.dirX = dx / d;
+      e.dirY = dy / d;
+    }
+    if (e.stateT <= 0) {
+      e.bossState = 'charge';
+      e.stateT = BOSS.charge.duration;
+    }
+  } else {
+    e.x += e.dirX * BOSS.charge.speed * dt * slow;
+    e.y += e.dirY * BOSS.charge.speed * dt * slow;
+    e.stateT -= dt;
+    if (e.stateT <= 0) {
+      e.bossState = 'chase';
+      e.chargeT = BOSS.charge.every;
+    }
+  }
+  // 맵 밖으로 못 나가게
+  e.x = Math.max(half, Math.min(CONFIG.map.width - half, e.x));
+  e.y = Math.max(half, Math.min(CONFIG.map.height - half, e.y));
+}
+
+// 보스를 쓰러뜨렸을 때: 큰 보상
+function onBossKilled(game, e) {
+  const n = game.bossIndex; // 이미 +1 된 상태라 '몇 번째 보스'
+  game.boss = null;
+  game.bossKills++;
+  game.nextBossTime = game.runTime + BOSS.interval;
+  const value = Math.round(BOSS.rewardGemValue * (1 + 0.5 * (n - 1)));
+  for (let i = 0; i < BOSS.rewardGems; i++) {
+    const a = (i / BOSS.rewardGems) * Math.PI * 2;
+    spawnGem(game, e.x + Math.cos(a) * 40, e.y + Math.sin(a) * 40, value);
+  }
+  if (BOSS.healDrop) {
+    game.items.push({ type: 'heal', x: e.x, y: e.y, r: CONFIG.items.radius, life: CONFIG.items.lifeTime * 2, age: 0 });
+  }
+  addRing(game, e.x, e.y, 220, '#ffcf8a');
+  addText(game, e.x, e.y - e.r, '왕곰팡이 처치!', '#e0a020');
+  showBanner(game, '왕곰팡이를 물리쳤어요!', '#e0a020');
 }
 
 const nearby = [];
@@ -123,6 +237,10 @@ export function updateEnemies(game, dt) {
     const slow = e.slowT > 0 ? SIKHYE_SLOW : 1; // 식혜 웅덩이에 있으면 느리게
     e.phase += dt * 6;
 
+    if (e.boss) {
+      updateBoss(game, e, dt, slow);
+      continue; // 왕곰팡이는 멀어져도 사라지지 않아요
+    }
     if (e.behavior === 'straight') {
       e.x += e.vx * dt * slow;
       e.y += e.vy * dt * slow;
@@ -181,6 +299,10 @@ export function killEnemy(game, e) {
   e.alive = false;
   game.kills++;
   addPop(game, e.x, e.y, e.r, TYPES[e.type].color);
+  if (e.boss) {
+    onBossKilled(game, e);
+    return;
+  }
   spawnGem(game, e.x, e.y, TYPES[e.type].xp); // 경험치 구슬 떨구기
 }
 

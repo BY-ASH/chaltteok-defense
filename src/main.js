@@ -71,6 +71,11 @@ const game = {
   resolvingLevel: 1, // 지금 카드를 고르는 중인 레벨
   levelupTimer: 0, // 카드가 뜬 직후 선택을 막는 시간
   kills: 0,
+  boss: null, // 지금 싸우는 왕곰팡이(없으면 null)
+  bossIndex: 0, // 지금까지 나온 보스 수
+  bossKills: 0, // 처치한 보스 수
+  nextBossTime: CONFIG.boss.firstTime, // 다음 보스가 나오는 생존 시간
+  banner: null, // 화면 가운데 큰 안내 글자 { text, color, t }
   player: createPlayer(),
   enemies: new Pool(makeEnemy, PERF.enemyPoolSize),
   bullets: new Pool(makeBullet, PERF.bulletPoolSize),
@@ -105,6 +110,11 @@ function startRun() {
   game.pendingLevelUps = 0;
   game.choices.length = 0;
   game.kills = 0;
+  game.boss = null;
+  game.bossIndex = 0;
+  game.bossKills = 0;
+  game.nextBossTime = CONFIG.boss.firstTime;
+  game.banner = null;
   game.newRecord = false;
   game.pausedFrom = null;
   game.spawnTimer = 0.5;
@@ -210,6 +220,7 @@ function updatePlay(dt) {
   // 특수 스킬: 1·2·3 키(스페이스 = 첫 스킬) 또는 화면 버튼
   handleSkillInput();
   game.runTime += dt;
+  if (game.banner && (game.banner.t -= dt) <= 0) game.banner = null;
   updatePlayer(game, dt, input);
   updateCamera(game.cam, game.player, dt);
 

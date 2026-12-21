@@ -84,7 +84,10 @@ export function applyItem(game, typeId) {
         if (!e.alive) continue;
         const dx = e.x - p.x;
         const dy = e.y - p.y;
-        if (dx * dx + dy * dy <= r2) damageEnemy(game, e, t.damage);
+        if (dx * dx + dy * dy <= r2) {
+          // 왕곰팡이는 한 방에 안 죽고 체력의 일부만 깎여요
+          damageEnemy(game, e, e.boss ? e.maxHp * CONFIG.boss.bombFraction : t.damage);
+        }
       }
       addRing(game, p.x, p.y, t.radius, t.color);
       break;

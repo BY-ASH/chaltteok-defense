@@ -4,7 +4,7 @@
 import { CONFIG } from './config.js';
 
 const EYE = '#45344a';
-const FUZZ_COUNT = { spore: 7, blob: 12, lump: 16 };
+const FUZZ_COUNT = { spore: 7, blob: 12, lump: 16, boss: 24 };
 
 // 상태별 색: 보통 / 맞았을 때(하얗게) / 얼었을 때(하늘색)
 function palette(type, variant) {
@@ -179,6 +179,65 @@ const ART = {
     eyes(g, r, pal, 'sleepy', 0.3, 0.12);
     mouth(g, r, pal, 'wavy');
   },
+};
+
+// (왕곰팡이는 위 ART 에 이어서 아래에서 추가해요)
+ART.boss = function boss(g, r, pal) {
+  // 뒤쪽 곰팡이 혹들
+  for (const [x, y, s] of [[-0.62, -0.5, 0.36], [0.64, -0.46, 0.34], [-0.2, -0.78, 0.3], [0.3, -0.8, 0.28]]) {
+    g.fillStyle = pal.shade;
+    g.beginPath();
+    g.arc(x * r, y * r + r * 0.05, s * r, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = pal.body;
+    g.beginPath();
+    g.arc(x * r, y * r, s * r * 0.92, 0, Math.PI * 2);
+    g.fill();
+  }
+  fuzzyBody(g, r, FUZZ_COUNT.boss, pal, 0.17);
+  spots(g, r, pal, [
+    [-0.6, 0.25, 0.1], [0.62, 0.2, 0.09], [0.35, 0.62, 0.11], [-0.35, 0.65, 0.08],
+    [-0.5, -0.55, 0.08], [0.5, -0.5, 0.07], [0.05, -0.78, 0.06],
+  ]);
+  shine(g, r);
+  // 왕관
+  const cy = -r * 0.95;
+  g.fillStyle = '#e6b94a';
+  g.beginPath();
+  g.moveTo(-r * 0.42, cy + r * 0.2);
+  g.lineTo(-r * 0.46, cy - r * 0.18);
+  g.lineTo(-r * 0.22, cy);
+  g.lineTo(0, cy - r * 0.3);
+  g.lineTo(r * 0.22, cy);
+  g.lineTo(r * 0.46, cy - r * 0.18);
+  g.lineTo(r * 0.42, cy + r * 0.2);
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#ffe08a';
+  g.beginPath();
+  g.rect(-r * 0.42, cy + r * 0.12, r * 0.84, r * 0.1);
+  g.fill();
+  g.fillStyle = '#ff9fb5';
+  for (const x of [-0.46, 0, 0.46]) {
+    g.beginPath();
+    g.arc(x * r, cy - (x === 0 ? 0.3 : 0.18) * r, r * 0.055, 0, Math.PI * 2);
+    g.fill();
+  }
+  eyes(g, r, pal, 'angry', 0.34, 0.15);
+  // 심술 입(이빨 두 개)
+  g.fillStyle = pal.eye;
+  g.beginPath();
+  g.ellipse(0, r * 0.38, r * 0.28, r * 0.15, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#ffffff';
+  for (const x of [-0.12, 0.12]) {
+    g.beginPath();
+    g.moveTo(x * r - r * 0.06, r * 0.27);
+    g.lineTo(x * r + r * 0.06, r * 0.27);
+    g.lineTo(x * r, r * 0.4);
+    g.closePath();
+    g.fill();
+  }
 };
 
 const cache = new Map();

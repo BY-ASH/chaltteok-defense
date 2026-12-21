@@ -216,6 +216,22 @@ function drawPlayer(ctx, game) {
   }
 }
 
+// 왕곰팡이 돌진 경고: 가려는 길이 빨갛게 깜빡여요(맵 좌표로 그림)
+function drawBossWarning(ctx, game) {
+  const b = game.boss;
+  if (!b || !b.alive || b.bossState !== 'telegraph') return;
+  const len = 700;
+  const w = b.r * 1.6;
+  const pulse = 0.25 + 0.2 * Math.sin(game.time * 24);
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ctx.rotate(Math.atan2(b.dirY, b.dirX));
+  ctx.fillStyle = `rgba(230, 80, 110, ${pulse})`;
+  ctx.fillRect(0, -w / 2, len, w);
+  ctx.restore();
+  text(ctx, '!', b.x, b.y - b.r - 24, 40, '#e0405a');
+}
+
 // ---------------- 곰팡이 ----------------
 function drawEnemies(ctx, game) {
   const frozen = game.freezeTimer > 0;
@@ -509,6 +525,13 @@ function drawHud(ctx, game) {
     wx += pw + 6;
   }
 
+  // 보스 체력바(왕곰팡이가 있을 때)
+  const boss = game.boss;
+  if (boss && boss.alive) {
+    text(ctx, `왕곰팡이 ${game.bossIndex}`, 20, 203, 15, '#8a4a9a', 'left');
+    roundBar(ctx, 20, 214, W - 40, 14, boss.hp / boss.maxHp, 'rgba(255,255,255,0.8)', '#b479d8');
+  }
+
   if (CONFIG.debug.showFps) {
     text(ctx, `FPS ${Math.round(game.fps)} · 곰팡이 ${game.enemies.count}`, W - 12, H - 14, 11, TEXT_SOFT, 'right', 'normal');
   }
@@ -582,6 +605,7 @@ export function drawGame(ctx, game) {
   drawWeaponsUnder(ctx, game); // 식혜 웅덩이
   drawGems(ctx, game);
   drawItems(ctx, game);
+  drawBossWarning(ctx, game);
   drawEnemies(ctx, game);
   drawPlayer(ctx, game);
   drawBullets(ctx, game);
@@ -602,6 +626,7 @@ export function drawGame(ctx, game) {
 
   // 3) UI(화면 좌표 그대로)
   drawHud(ctx, game);
+  drawBanner(ctx, game);
   drawSkillButtons(ctx, game);
   if (game.state === 'play') drawStick(ctx, game);
 
@@ -619,7 +644,7 @@ export function drawGame(ctx, game) {
     text(ctx, '말랑…', W / 2, 220, 40);
     text(ctx, '떡이 쓰러졌어요', W / 2, 270, 36);
     text(ctx, `생존 ${formatTime(game.runTime)}   ·   레벨 ${game.level}`, W / 2, 350, 22);
-    text(ctx, `곰팡이 처치 ${game.kills}`, W / 2, 388, 19);
+    text(ctx, `곰팡이 처치 ${game.kills}${game.bossKills > 0 ? `  ·  왕곰팡이 ${game.bossKills}` : ''}`, W / 2, 388, 19);
     if (game.newRecord) {
       text(ctx, '★ 새 최고 기록! ★', W / 2, 440, 21, '#ff8fab');
     }
@@ -684,6 +709,25 @@ function drawLevelUp(ctx, game) {
     if (keys) text(ctx, `[${i + 1}]`, b.x + b.w - 24, b.y + b.h - 26, 18, TEXT_SOFT, 'right');
     ctx.globalAlpha = 1;
   });
+}
+
+// 화면 가운데 큰 안내 글자(보스 등장·처치): 톡 튀어나왔다가 사라져요
+function drawBanner(ctx, game) {
+  const b = game.banner;
+  if (!b) return;
+  const age = CONFIG.boss.bannerTime - b.t;
+  const pop = Math.min(1, age * 6);
+  const fade = Math.min(1, b.t / 0.6);
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.translate(W / 2, 380);
+  ctx.scale(0.7 + 0.3 * pop + 0.04 * Math.sin(game.time * 12), 0.7 + 0.3 * pop);
+  ctx.fillStyle = 'rgba(255,255,255,0.86)';
+  ctx.beginPath();
+  ctx.roundRect(-230, -44, 460, 88, 44);
+  ctx.fill();
+  text(ctx, b.text, 0, 0, 34, b.color);
+  ctx.restore();
 }
 
 // 특수 스킬 버튼: 준비되면 반짝, 쿨타임 중엔 어둡게 + 남은 초, 발동 중엔 링으로 남은 시간

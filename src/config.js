@@ -162,6 +162,23 @@ export const CONFIG = {
       weight: 4,
       weightPerStep: 0.4,
     },
+    // 왕곰팡이: 일정 시간마다 나오는 보스(boss 항목 참고). 일반 등장 목록에는 안 나와요(isBoss).
+    boss: {
+      name: '왕곰팡이',
+      isBoss: true,
+      behavior: 'chase',
+      radius: 62,
+      speed: 46,
+      hp: 700,
+      damage: 24,
+      color: '#b99edf',
+      shade: '#9a7fc4',
+      spot: '#8566b5',
+      startTime: 999999,
+      xp: 0,
+      weight: 0,
+      weightPerStep: 0,
+    },
     lump: {
       name: '곰팡이 덩어리', // 탱커형: 느리지만 단단함
       behavior: 'chase',
@@ -198,6 +215,22 @@ export const CONFIG = {
     spawnMargin: 40, // 화면 가장자리에서 이만큼 바깥에서 등장
     despawnDistance: 1300, // 떡에게서 이만큼 멀어진 적은 정리(지나가 버린 포자 등)
     separation: 0.6, // 추적형끼리 밀어내는 힘(0이면 겹침)
+  },
+
+  // ---------------- 보스(왕곰팡이) ----------------
+  //  생존 시간이 firstTime 이 되면 등장하고, 처치하면 interval 초 뒤에 더 강한 다음 보스가 나와요.
+  boss: {
+    firstTime: 100, // 첫 등장(생존 초)
+    interval: 100, // 처치한 뒤 다음 보스까지 시간
+    hpPerBoss: 0.7, // 보스가 나올 때마다 체력 +70%
+    bannerTime: 3, // 등장·처치 안내 글자 시간
+    spawnSlow: 1.6, // 보스가 있는 동안 일반 곰팡이 등장 간격 배율(1보다 크면 덜 나옴)
+    bombFraction: 0.12, // 폭탄 아이템이 깎는 보스 체력 비율(한 방에 안 죽게)
+    summon: { every: 6, count: 4, type: 'blob' }, // 졸개 소환
+    charge: { every: 9, telegraph: 1.0, duration: 0.7, speed: 420 }, // 돌진(먼저 빨간 경고가 떠요)
+    rewardGems: 8, // 처치 보상 구슬 수
+    rewardGemValue: 10, // 구슬 하나의 경험치(보스 번호가 오를수록 +50%씩)
+    healDrop: true, // 처치하면 회복 아이템을 떨굼
   },
 
   // ---------------- 경험치와 레벨업 ----------------
