@@ -69,8 +69,9 @@ export const CONFIG = {
   },
 
   // ---------------- 곰팡이 군단(적) ----------------
-  //  startLevel: 이 레벨부터 등장
-  //  weight / weightPerLevel: 등장 비율(레벨마다 weightPerLevel 만큼 늘어남)
+  //  startTime: 생존 시간이 이 초를 넘으면 등장
+  //  weight / weightPerStep: 등장 비율(난이도 1단계=difficulty.stepSeconds 마다 weightPerStep 만큼 늘어남)
+  //  xp: 쓰러뜨리면 떨어지는 경험치 구슬의 값
   enemies: {
     spore: {
       name: '포자', // 직진형: 한 방향으로 쭉 지나감
@@ -82,9 +83,10 @@ export const CONFIG = {
       color: '#9fd48c',
       shade: '#82bf70', // 아래쪽 그늘 색
       spot: '#c4e8b5', // 무늬 색
-      startLevel: 1,
+      startTime: 0,
+      xp: 1,
       weight: 5,
-      weightPerLevel: 0.2,
+      weightPerStep: 0.2,
       aimSpread: 0.35, // 플레이어 방향에서 이만큼(라디안) 흔들려서 출발
     },
     blob: {
@@ -97,9 +99,10 @@ export const CONFIG = {
       color: '#c3a6ec',
       shade: '#a688d6',
       spot: '#9c7fcf',
-      startLevel: 1,
+      startTime: 0,
+      xp: 2,
       weight: 4,
-      weightPerLevel: 0.4,
+      weightPerStep: 0.4,
     },
     lump: {
       name: '곰팡이 덩어리', // 탱커형: 느리지만 단단함
@@ -111,40 +114,52 @@ export const CONFIG = {
       color: '#8fb0cf',
       shade: '#7393b4',
       spot: '#6f8fae',
-      startLevel: 2,
+      startTime: 50,
+      xp: 7,
       weight: 0.8,
-      weightPerLevel: 0.5,
+      weightPerStep: 0.5,
     },
   },
 
+  // ---------------- 난이도(생존 시간에 따라 올라감) ----------------
+  difficulty: {
+    stepSeconds: 30, // 이 시간마다 난이도가 1단계 올라가요(중간값도 부드럽게 반영)
+  },
+
   // ---------------- 적 등장 규칙 ----------------
+  //  아래 '단계'는 difficulty.stepSeconds 마다 1씩 올라가는 값이에요.
   spawn: {
-    baseInterval: 0.9, // 1레벨 등장 간격
-    intervalDecay: 0.86, // 레벨마다 간격에 곱함(작을수록 빨리 촘촘해짐)
-    minInterval: 0.12, // 등장 간격 하한
-    batchBase: 1, // 한 번에 나오는 수(1레벨)
-    batchPerLevel: 0.5, // 레벨마다 한 번에 나오는 수 증가량
-    speedPerLevel: 0.05, // 레벨마다 적 속도 +5%
-    hpPerLevel: 0.12, // 레벨마다 적 체력 +12%
+    baseInterval: 0.9, // 시작할 때 등장 간격
+    intervalDecay: 0.955, // 단계마다 간격에 곱함(작을수록 빨리 촘촘해짐)
+    minInterval: 0.3, // 등장 간격 하한
+    batchBase: 1, // 한 번에 나오는 수(시작)
+    batchPerStep: 0.12, // 단계마다 한 번에 나오는 수 증가량
+    speedPerStep: 0.03, // 단계마다 적 속도 +3%
+    hpPerStep: 0.08, // 단계마다 적 체력 +8%
     maxEnemies: 450, // 동시에 존재할 수 있는 최대 적 수
     spawnMargin: 40, // 화면 가장자리에서 이만큼 바깥에서 등장
     despawnDistance: 1300, // 떡에게서 이만큼 멀어진 적은 정리(지나가 버린 포자 등)
     separation: 0.6, // 추적형끼리 밀어내는 힘(0이면 겹침)
   },
 
-  // ---------------- 레벨(스테이지) ----------------
-  level: {
-    baseDuration: 30, // 1레벨 생존 시간
-    durationPerLevel: 3, // 레벨마다 늘어나는 시간
-    maxDuration: 90, // 최대 생존 시간
-    clearDelay: 2, // 클리어 화면 보여주는 시간
-    clearHeal: 15, // 클리어 시 회복량
+  // ---------------- 경험치와 레벨업 ----------------
+  //  레벨업에 필요한 경험치 = base + linear × (레벨-1) ^ power
+  xp: {
+    base: 4,
+    linear: 4.5,
+    power: 1.35,
+    levelUpHeal: 10, // 레벨업할 때 회복되는 체력
+    levelUpLockout: 0.45, // 레벨업 카드가 뜬 직후 이 시간 동안은 눌러도 선택 안 됨(실수 방지)
+    gemMagnet: 44, // 경험치 구슬이 끌려오기 시작하는 거리(획득 범위에 더해짐)
+    gemSpeed: 560, // 끌려올 때 속도
+    maxGems: 260, // 맵에 동시에 있을 수 있는 구슬 수(넘으면 바로 경험치로 들어와요)
+    gemRadius: 7,
   },
 
   // ---------------- 아이템 ----------------
   items: {
     spawnInterval: 5, // 아이템 등장 간격
-    firstSpawnDelay: 3, // 레벨 시작 후 첫 아이템까지 시간
+    firstSpawnDelay: 3, // 게임 시작 후 첫 아이템까지 시간
     lifeTime: 9, // 맵에 머무는 시간
     blinkBefore: 2, // 사라지기 전 깜빡이는 시간
     radius: 15,
@@ -162,6 +177,34 @@ export const CONFIG = {
       rapid: { name: '연사', weight: 2, color: '#f9bd7d', duration: 6, fireRateMultiplier: 2.2 },
       multi: { name: '세 갈래', weight: 2, color: '#d6c3f2', duration: 6, extraProjectiles: 2 },
       slow: { name: '조청', weight: 2, color: '#e3b77f', duration: 5, enemySpeedMultiplier: 0.45 },
+    },
+  },
+
+  // ---------------- 레벨업 강화 카드 ----------------
+  //  레벨업할 때 카드 3장 중 1장을 골라요. 등급 확률은 rarities 의 weight 비율.
+  //  각 강화의 values 는 [일반, 희귀, 영웅] 일 때의 세기이고, 0이면 그 등급에서는 나오지 않아요.
+  //  text 의 {v} 는 values 로 바뀌어요. maxLevel 번까지만 고를 수 있어요.
+  //  새 강화 추가: 여기에 항목 → upgrades.js applyUpgrade 에 효과 한 줄.
+  upgrades: {
+    choices: 3, // 한 번에 보여주는 카드 수
+    rarities: [
+      { id: 'common', name: '일반', weight: 70, color: '#a4857a' },
+      { id: 'rare', name: '희귀', weight: 25, color: '#5fa8e0' },
+      { id: 'epic', name: '영웅', weight: 5, color: '#e070c0' },
+    ],
+    list: {
+      // --- 장비(떡 테마) ---
+      ttokpi: { kind: '장비', name: '떡피', text: '최대 체력 +{v}', values: [14, 24, 40], maxLevel: 8 },
+      gomul: { kind: '장비', name: '고물', text: '획득 범위 +{v}', values: [12, 20, 32], maxLevel: 6 },
+      chamgireum: { kind: '장비', name: '참기름', text: '이동 속도 +{v}%', values: [6, 10, 16], maxLevel: 6 },
+      gomyeong: { kind: '장비', name: '고명', text: '공격력 +{v}%', values: [14, 24, 40], maxLevel: 8 },
+      // --- 능력 ---
+      atkspd: { kind: '능력', name: '재빠른 손', text: '공격 속도 +{v}%', values: [10, 16, 26], maxLevel: 8 },
+      shots: { kind: '능력', name: '여러 갈래', text: '발사체 +{v}', values: [0, 1, 2], maxLevel: 4 },
+      pierce: { kind: '능력', name: '꿰뚫는 알갱이', text: '관통 +{v}', values: [0, 1, 2], maxLevel: 4 },
+      range: { kind: '능력', name: '멀리 던지기', text: '사거리 +{v}%', values: [10, 18, 30], maxLevel: 5 },
+      // --- 간식(반복해서 고를 수 있음) ---
+      heal: { kind: '간식', name: '말랑 간식', text: '체력 {v}% 회복', values: [25, 40, 70], maxLevel: 99 },
     },
   },
 

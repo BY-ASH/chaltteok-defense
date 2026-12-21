@@ -1,7 +1,8 @@
 // 화면 그리기: 배경, 떡, 곰팡이, 아이템, 효과, HUD, 각 화면(타이틀/일시정지/클리어/게임오버)
 import { CONFIG } from './config.js';
 import { SKINS } from './skins/index.js';
-import { levelDuration, levelTimeLeft } from './level.js';
+import { formatTime } from './level.js';
+import { cardText } from './upgrades.js';
 import { drawEnemy } from './enemyArt.js';
 import { inView } from './camera.js';
 
@@ -31,9 +32,14 @@ export const PAUSE_LAYOUT = {
   title: { x: W / 2 - 130, y: 576, w: 260, h: 64 },
 };
 
+// 레벨업 강화 카드 3장(세로로 쌓음). 한 장이 손가락으로 누르기 충분히 크게(460×150)
+export const LEVELUP_LAYOUT = {
+  cards: [0, 1, 2].map((i) => ({ x: 40, y: 270 + i * 176, w: 460, h: 156 })),
+};
+
 export const GAMEOVER_LAYOUT = {
-  retry: { x: W / 2 - 150, y: 560, w: 300, h: 76 },
-  title: { x: W / 2 - 130, y: 666, w: 260, h: 64 },
+  retry: { x: W / 2 - 150, y: 710, w: 300, h: 76 },
+  title: { x: W / 2 - 130, y: 810, w: 260, h: 64 },
 };
 
 // ---------------- 배경: 점무늬 바닥(작은 타일을 반복해 채움) ----------------
@@ -183,6 +189,40 @@ function drawEnemies(ctx, game) {
     if (!e.alive || !inView(game.cam, e.x, e.y, e.r * 2)) continue; // 화면 밖은 안 그림
     const variant = e.flash > 0 ? 'flash' : frozen ? 'frozen' : 'normal';
     drawEnemy(ctx, e, variant, frozen ? 0 : Math.sin(e.phase) * 0.06);
+  }
+}
+
+// ---------------- 경험치 구슬 ----------------
+const GEM_TIERS = [
+  [2, '#b5ead7', '#8fd6bc'], // 작은 것: 민트
+  [6, '#a8c8f0', '#82aee0'], // 중간: 하늘
+  [Infinity, '#ffc4d6', '#ff9fb5'], // 큰 것: 분홍
+];
+function drawGems(ctx, game) {
+  const list = game.gems.active;
+  const R = CONFIG.xp.gemRadius;
+  for (let i = 0; i < list.length; i++) {
+    const g = list[i];
+    if (!g.alive || !inView(game.cam, g.x, g.y, 20)) continue;
+    let tier = GEM_TIERS[0];
+    for (let k = 0; k < GEM_TIERS.length; k++) {
+      if (g.value < GEM_TIERS[k][0]) { tier = GEM_TIERS[k]; break; }
+    }
+    const pop = Math.min(1, g.age * 6);
+    const bob = g.magnet ? 0 : Math.sin(g.age * 5 + g.x) * 1.5;
+    const r = R * pop * (g.value >= 6 ? 1.35 : 1);
+    ctx.fillStyle = tier[2];
+    ctx.beginPath();
+    ctx.roundRect(g.x - r, g.y - r + bob, r * 2, r * 2, r * 0.55);
+    ctx.fill();
+    ctx.fillStyle = tier[1];
+    ctx.beginPath();
+    ctx.roundRect(g.x - r * 0.8, g.y - r * 0.85 + bob, r * 1.6, r * 1.45, r * 0.45);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.beginPath();
+    ctx.arc(g.x - r * 0.3, g.y - r * 0.35 + bob, r * 0.22, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
@@ -383,7 +423,7 @@ function drawHud(ctx, game) {
   roundBar(ctx, 20, 30, 230, 24, p.hp / p.maxHp, 'rgba(255,255,255,0.8)', p.hp / p.maxHp > 0.3 ? '#ff9fb5' : '#ff7a8a');
   text(ctx, `${Math.ceil(p.hp)} / ${p.maxHp}`, 135, 42, 14, '#ffffff');
   text(ctx, `처치 ${game.kills}`, W - 88, 36, 18, TEXT, 'right');
-  text(ctx, `최고 레벨 ${game.best}`, W - 88, 58, 13, TEXT_SOFT, 'right');
+  text(ctx, `생존 ${formatTime(game.runTime)}`, W - 88, 58, 15, TEXT_SOFT, 'right');
 
   const pb = HUD_LAYOUT.pause;
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
@@ -396,12 +436,9 @@ function drawHud(ctx, game) {
   ctx.roundRect(pb.x + 3, pb.y - 9, 5, 18, 2.5);
   ctx.fill();
 
-  // 2줄: 레벨 + 남은 시간
-  const dur = levelDuration(game.level);
-  const left = levelTimeLeft(game);
-  text(ctx, `레벨 ${game.level}`, 20, 90, 22, TEXT, 'left');
-  roundBar(ctx, 118, 84, W - 138, 12, game.levelTime / dur, 'rgba(255,255,255,0.8)', '#ffcf8a');
-  text(ctx, `${Math.ceil(left)}초 버티기`, W - 20, 112, 13, TEXT_SOFT, 'right');
+  // 2줄: 레벨 + 경험치 바
+  text(ctx, `Lv ${game.level}`, 20, 90, 22, TEXT, 'left');
+  roundBar(ctx, 98, 84, W - 118, 12, game.xp / game.xpNeed, 'rgba(255,255,255,0.8)', '#a8d8f0');
 
   // 3줄: 지속 중인 버프(아이콘 + 남은 초)
   let n = 0;
@@ -472,7 +509,9 @@ export function drawTitle(ctx, game) {
     ? ['이동: 아래쪽을 누른 채 끌기(조이스틱) 또는 가고 싶은 곳을 톡', '공격: 자동  ·  떡 고르기: ◀ ▶', '일시정지: 오른쪽 위 Ⅱ 버튼']
     : ['이동: 방향키 / WASD / 마우스 클릭·드래그', '공격: 자동  ·  떡 고르기: ← →', '일시정지: P'];
   help.forEach((line, i) => text(ctx, line, W / 2, 790 + i * 26, 15, TEXT_SOFT, 'center', 'normal'));
-  if (game.best > 0) text(ctx, `최고 기록: 레벨 ${game.best}`, W / 2, 900, 17, '#e8a594');
+  if (game.best > 0) {
+    text(ctx, `최고 기록: 레벨 ${game.best}  ·  생존 ${formatTime(game.bestTime)}`, W / 2, 900, 17, '#e8a594');
+  }
 }
 
 export function drawGame(ctx, game) {
@@ -482,6 +521,7 @@ export function drawGame(ctx, game) {
   ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
   drawFloor(ctx, cam);
   drawMoveTarget(ctx, game);
+  drawGems(ctx, game);
   drawItems(ctx, game);
   drawEnemies(ctx, game);
   drawPlayer(ctx, game);
@@ -501,34 +541,86 @@ export function drawGame(ctx, game) {
 
   // 3) UI(화면 좌표 그대로)
   drawHud(ctx, game);
-  if (game.state === 'play' || game.state === 'clear') drawStick(ctx, game);
+  if (game.state === 'play') drawStick(ctx, game);
 
   const touch = game.input?.usingTouch;
-  if (game.state === 'paused') {
+  if (game.state === 'levelup') {
+    drawLevelUp(ctx, game);
+  } else if (game.state === 'paused') {
     veil(ctx);
-    text(ctx, '일시정지', W / 2, 390, 46);
+    text(ctx, '일시정지', W / 2, 250, 46);
+    drawUpgradeSummary(ctx, game);
     button(ctx, PAUSE_LAYOUT.resume, touch ? '계속하기' : 'P  계속하기');
     button(ctx, PAUSE_LAYOUT.title, touch ? '타이틀로' : 'Esc  타이틀로', '#cbb3a8');
-  } else if (game.state === 'clear') {
-    const k = Math.min(1, (CONFIG.level.clearDelay - game.clearTimer) * 4);
-    ctx.globalAlpha = k;
-    veil(ctx, 0.35);
-    text(ctx, `레벨 ${game.level} 클리어!`, W / 2, H / 2 - 20, 44);
-    text(ctx, `체력 +${CONFIG.level.clearHeal}  ·  다음 레벨 준비 중…`, W / 2, H / 2 + 30, 16, TEXT_SOFT, 'center', 'normal');
-    ctx.globalAlpha = 1;
   } else if (game.state === 'gameover') {
     veil(ctx, 0.75);
-    text(ctx, '말랑…', W / 2, 300, 40);
-    text(ctx, '떡이 쓰러졌어요', W / 2, 350, 36);
-    text(ctx, `도달 레벨 ${game.level}  ·  곰팡이 처치 ${game.kills}`, W / 2, 430, 19);
+    text(ctx, '말랑…', W / 2, 220, 40);
+    text(ctx, '떡이 쓰러졌어요', W / 2, 270, 36);
+    text(ctx, `생존 ${formatTime(game.runTime)}   ·   레벨 ${game.level}`, W / 2, 350, 22);
+    text(ctx, `곰팡이 처치 ${game.kills}`, W / 2, 388, 19);
     if (game.newRecord) {
-      text(ctx, '★ 새 최고 기록! ★', W / 2, 480, 20, '#ff8fab');
-    } else {
-      text(ctx, `최고 기록: 레벨 ${game.best}`, W / 2, 480, 16, TEXT_SOFT);
+      text(ctx, '★ 새 최고 기록! ★', W / 2, 440, 21, '#ff8fab');
     }
+    text(ctx, `최고 기록: 레벨 ${game.best}  ·  생존 ${formatTime(game.bestTime)}`, W / 2, 478, 15, TEXT_SOFT);
+    drawUpgradeSummary(ctx, game, 230);
     button(ctx, GAMEOVER_LAYOUT.retry, touch ? '다시 시작' : 'Enter  다시 시작');
     button(ctx, GAMEOVER_LAYOUT.title, touch ? '떡 바꾸기' : 'Esc  떡 바꾸기', '#cbb3a8');
   }
+}
+
+// 이번 판에 고른 강화 목록(일시정지·게임오버 화면에서 보여줌)
+function drawUpgradeSummary(ctx, game, offset = 0) {
+  const lv = game.player.upgradeLevels;
+  const ids = Object.keys(lv);
+  if (ids.length === 0) return;
+  const list = CONFIG.upgrades.list;
+  const top = 300 + offset;
+  text(ctx, '내 강화', W / 2, top, 16, TEXT_SOFT);
+  ids.forEach((id, i) => {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    text(ctx, `${list[id].name}  Lv ${lv[id]}`, W / 2 + (col ? 20 : -20), top + 30 + row * 26, 16, TEXT, col ? 'left' : 'right');
+  });
+}
+
+// 레벨업 화면: 강화 카드 3장
+function drawLevelUp(ctx, game) {
+  veil(ctx, 0.72);
+  text(ctx, `레벨 ${game.level}!`, W / 2, 150, 52, '#ff8fab');
+  text(ctx, '강화 카드를 하나 골라 주세요', W / 2, 205, 18, TEXT_SOFT, 'center', 'normal');
+  if (game.pendingLevelUps > 1) {
+    text(ctx, `이어서 레벨업 ${game.pendingLevelUps - 1}번 더!`, W / 2, 235, 14, '#e8a594');
+  }
+  const rarities = CONFIG.upgrades.rarities;
+  const locked = game.levelupTimer > 0;
+  const keys = !game.input?.usingTouch;
+  game.choices.forEach((card, i) => {
+    const b = LEVELUP_LAYOUT.cards[i];
+    const def = CONFIG.upgrades.list[card.id];
+    const rar = rarities[card.rarity];
+    ctx.globalAlpha = locked ? 0.6 : 1;
+    // 카드 바탕 + 등급 색 테두리(영웅은 더 굵게)
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 26);
+    ctx.fill();
+    ctx.strokeStyle = rar.color;
+    ctx.lineWidth = 3 + card.rarity * 2;
+    ctx.stroke();
+    // 왼쪽 등급 색 띠
+    ctx.fillStyle = rar.color;
+    ctx.beginPath();
+    ctx.roundRect(b.x + 14, b.y + 18, 8, b.h - 36, 4);
+    ctx.fill();
+    // 글자
+    text(ctx, def.name, b.x + 44, b.y + 44, 30, TEXT, 'left');
+    text(ctx, `${rar.name} · ${def.kind}`, b.x + b.w - 24, b.y + 38, 16, rar.color, 'right');
+    text(ctx, cardText(card), b.x + 44, b.y + 92, 22, TEXT, 'left');
+    const have = game.player.upgradeLevels[card.id] || 0;
+    text(ctx, have > 0 ? `현재 Lv ${have} → Lv ${have + 1}` : '처음 얻는 강화', b.x + 44, b.y + 128, 15, TEXT_SOFT, 'left', 'normal');
+    if (keys) text(ctx, `[${i + 1}]`, b.x + b.w - 24, b.y + b.h - 26, 18, TEXT_SOFT, 'right');
+    ctx.globalAlpha = 1;
+  });
 }
 
 // 터치 조이스틱(화면 좌표): 누른 자리에 받침, 손가락 쪽으로 손잡이.

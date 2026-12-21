@@ -4,6 +4,7 @@ import {
   spawnInterval, spawnBatch, enemySpeedMultiplier, enemyHpMultiplier,
 } from './level.js';
 import { addPop } from './effects.js';
+import { spawnGem } from './xp.js';
 import { inView } from './camera.js';
 
 const TYPES = CONFIG.enemies;
@@ -25,12 +26,13 @@ export function makeEnemy() {
   };
 }
 
-// 현재 레벨에서 어떤 종류를 뽑을지(가중치 랜덤)
-function pickType(level) {
+// 지금(생존 시간 기준) 어떤 종류를 뽑을지(가중치 랜덤)
+function pickType(runTime) {
   let total = 0;
   const weights = TYPE_IDS.map((id) => {
     const t = TYPES[id];
-    const w = level >= t.startLevel ? t.weight + t.weightPerLevel * (level - t.startLevel) : 0;
+    const steps = Math.max(0, runTime - t.startTime) / CONFIG.difficulty.stepSeconds;
+    const w = runTime >= t.startTime ? t.weight + t.weightPerStep * steps : 0;
     total += w;
     return w;
   });
@@ -57,12 +59,12 @@ export function spawnEnemy(game, typeId) {
   else if (roll < VW * 2 + VH) { e.x = cx - margin; e.y = cy + roll - VW * 2; }
   else { e.x = cx + VW + margin; e.y = cy + roll - VW * 2 - VH; }
 
-  const level = game.level;
+  const runTime = game.runTime;
   e.type = typeId;
   e.behavior = t.behavior;
   e.r = t.radius;
-  e.speed = t.speed * enemySpeedMultiplier(level);
-  e.maxHp = e.hp = t.hp * enemyHpMultiplier(level);
+  e.speed = t.speed * enemySpeedMultiplier(runTime);
+  e.maxHp = e.hp = t.hp * enemyHpMultiplier(runTime);
   e.damage = t.damage;
   e.flash = 0;
   e.phase = Math.random() * Math.PI * 2;
@@ -83,9 +85,9 @@ export function spawnEnemy(game, typeId) {
 export function updateSpawning(game, dt) {
   game.spawnTimer -= dt;
   if (game.spawnTimer > 0) return;
-  game.spawnTimer += spawnInterval(game.level);
-  const n = spawnBatch(game.level);
-  for (let i = 0; i < n; i++) spawnEnemy(game, pickType(game.level));
+  game.spawnTimer += spawnInterval(game.runTime);
+  const n = spawnBatch(game.runTime);
+  for (let i = 0; i < n; i++) spawnEnemy(game, pickType(game.runTime));
 }
 
 const nearby = [];
@@ -164,9 +166,10 @@ export function killEnemy(game, e) {
   e.alive = false;
   game.kills++;
   addPop(game, e.x, e.y, e.r, TYPES[e.type].color);
+  spawnGem(game, e.x, e.y, TYPES[e.type].xp); // 경험치 구슬 떨구기
 }
 
-// 레벨 클리어 등에서 모든 적을 한 번에 없애기(처치 수에는 안 셈)
+// 모든 적을 한 번에 없애기(처치 수에는 안 셈, 경험치도 없음)
 export function clearAllEnemies(game) {
   for (const e of game.enemies.active) {
     if (e.alive) addPop(game, e.x, e.y, e.r, TYPES[e.type].color);

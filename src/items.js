@@ -48,7 +48,7 @@ export function updateItems(game, dt) {
 
   // 시간 흐름 + 획득
   const p = game.player;
-  const reach = p.r + CONFIG.player.pickupRange;
+  const reach = p.r + p.pickupRange;
   const list = game.items;
   let i = 0;
   while (i < list.length) {

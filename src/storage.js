@@ -1,7 +1,8 @@
-// 브라우저 저장소(localStorage): 최고 레벨과 마지막으로 고른 스킨만 저장해요.
+// 브라우저 저장소(localStorage): 최고 레벨·최고 생존 시간과 마지막으로 고른 스킨만 저장해요.
 // (한 판 안에서만 성장하는 게임이라 능력치는 저장하지 않아요)
 
 const KEY_BEST = 'chaltteok.bestLevel';
+const KEY_TIME = 'chaltteok.bestTime';
 const KEY_SKIN = 'chaltteok.skin';
 
 function read(key) {
@@ -28,6 +29,20 @@ export function loadBestLevel() {
 export function saveBestLevel(level) {
   if (level > loadBestLevel()) {
     write(KEY_BEST, level);
+    return true;
+  }
+  return false;
+}
+
+export function loadBestTime() {
+  return Number(read(KEY_TIME)) || 0;
+}
+
+// 최고 생존 시간(초) 기록. 넘었으면 저장하고 true
+export function saveBestTime(seconds) {
+  const t = Math.floor(seconds);
+  if (t > loadBestTime()) {
+    write(KEY_TIME, t);
     return true;
   }
   return false;

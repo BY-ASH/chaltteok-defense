@@ -7,18 +7,19 @@ import { SpatialGrid } from './collision.js';
 import { createCamera, snapCamera, updateCamera } from './camera.js';
 import { createPlayer, updatePlayer, checkPlayerHits } from './player.js';
 import {
-  makeEnemy, updateSpawning, updateEnemies, clearAllEnemies, spawnEnemy,
+  makeEnemy, updateSpawning, updateEnemies, spawnEnemy,
 } from './enemies.js';
 import { makeBullet, updateWeapon, updateBullets } from './weapons.js';
 import { updateItems } from './items.js';
 import { updateEffects, addText } from './effects.js';
-import { updateLevelTimer } from './level.js';
+import { createGemPool, updateGems, xpNeeded, levelUpEffects } from './xp.js';
+import { rollChoices, applyUpgrade } from './upgrades.js';
 import {
-  drawGame, drawTitle, TITLE_LAYOUT, HUD_LAYOUT, PAUSE_LAYOUT, GAMEOVER_LAYOUT,
+  drawGame, drawTitle, TITLE_LAYOUT, HUD_LAYOUT, PAUSE_LAYOUT, GAMEOVER_LAYOUT, LEVELUP_LAYOUT,
 } from './render.js';
 import { SKINS, skinIndexById } from './skins/index.js';
 import {
-  loadBestLevel, saveBestLevel, loadSkinId, saveSkinId,
+  loadBestLevel, saveBestLevel, loadBestTime, saveBestTime, loadSkinId, saveSkinId,
 } from './storage.js';
 
 const { width: MW, height: MH } = CONFIG.map; // 맵(넓은 떡판) 크기
@@ -58,14 +59,20 @@ const input = new Input(canvas);
 
 // ---------------- 게임 상태 ----------------
 const game = {
-  state: 'title', // title | play | paused | clear | gameover
-  time: 0,
-  level: 1,
-  levelTime: 0,
+  state: 'title', // title | play | levelup | paused | gameover
+  time: 0, // 프로그램이 켜진 뒤 흐른 시간(애니메이션용)
+  runTime: 0, // 이번 판에서 살아남은 시간(난이도·기록용)
+  level: 1, // 경험치 레벨
+  xp: 0,
+  xpNeed: xpNeeded(1),
+  pendingLevelUps: 0, // 아직 카드를 고르지 않은 레벨업 수
+  choices: [], // 지금 보여주는 강화 카드
+  levelupTimer: 0, // 카드가 뜬 직후 선택을 막는 시간
   kills: 0,
   player: createPlayer(),
   enemies: new Pool(makeEnemy, PERF.enemyPoolSize),
   bullets: new Pool(makeBullet, PERF.bulletPoolSize),
+  gems: createGemPool(), // 경험치 구슬
   items: [],
   effects: [],
   grid: new SpatialGrid(MW, MH, PERF.gridCellSize),
@@ -74,40 +81,46 @@ const game = {
   itemTimer: 0,
   freezeTimer: 0,
   slowTimer: 0,
-  clearTimer: 0,
   best: loadBestLevel(),
+  bestTime: loadBestTime(),
   newRecord: false,
   skinIndex: skinIndexById(loadSkinId()),
   fps: 60,
   input, // 화면에 조이스틱을 그리기 위해 참조
 };
 
-function startLevel() {
-  game.levelTime = 0;
-  game.spawnTimer = 0.5;
-  game.itemTimer = CONFIG.items.firstSpawnDelay;
-  game.freezeTimer = 0;
-  game.slowTimer = 0;
-  game.items.length = 0;
-}
-
 function startRun() {
   game.player = createPlayer();
   game.enemies.clear();
   game.bullets.clear();
+  game.gems.clear();
   game.effects.length = 0;
+  game.items.length = 0;
+  game.runTime = 0;
   game.level = 1;
+  game.xp = 0;
+  game.xpNeed = xpNeeded(1);
+  game.pendingLevelUps = 0;
+  game.choices.length = 0;
   game.kills = 0;
   game.newRecord = false;
+  game.pausedFrom = null;
+  game.spawnTimer = 0.5;
+  game.itemTimer = CONFIG.items.firstSpawnDelay;
+  game.freezeTimer = 0;
+  game.slowTimer = 0;
   input.cancelPointer();
   snapCamera(game.cam, game.player);
-  startLevel();
   game.state = 'play';
 }
 
+// 최고 기록(레벨·생존 시간) 저장. 새 기록이면 newRecord
 function recordProgress() {
-  if (saveBestLevel(game.level)) game.newRecord = true;
+  const a = saveBestLevel(game.level);
+  const b = saveBestTime(game.runTime);
+  if (a || b) game.newRecord = true;
   game.best = loadBestLevel();
+  game.bestTime = loadBestTime();
 }
 
 function changeSkin(step) {
@@ -178,6 +191,7 @@ function updatePlay(dt) {
     for (let i = 0; i < 100; i++) spawnEnemy(game, i % 3 === 0 ? 'spore' : 'blob');
   }
 
+  game.runTime += dt;
   updatePlayer(game, dt, input);
   updateCamera(game.cam, game.player, dt);
 
@@ -193,6 +207,7 @@ function updatePlay(dt) {
   updateItems(game, dt);
   game.enemies.sweep();
   game.bullets.sweep();
+  updateGems(game, dt);
 
   game.freezeTimer = Math.max(0, game.freezeTimer - dt);
   game.slowTimer = Math.max(0, game.slowTimer - dt);
@@ -203,33 +218,53 @@ function updatePlay(dt) {
     return;
   }
 
-  if (updateLevelTimer(game, dt)) {
-    // 레벨 클리어
-    clearAllEnemies(game);
-    game.bullets.clear();
-    game.items.length = 0;
-    const p = game.player;
-    p.hp = Math.min(p.maxHp, p.hp + CONFIG.level.clearHeal);
-    addText(game, p.x, p.y - p.r - 10, `+${CONFIG.level.clearHeal}`, '#ff8fab');
-    game.clearTimer = CONFIG.level.clearDelay;
-    game.state = 'clear';
+  // 경험치가 차서 레벨업했으면 강화 카드 고르기
+  if (game.pendingLevelUps > 0) openLevelUp();
+}
+
+// ---------------- 레벨업 카드 ----------------
+function openLevelUp() {
+  levelUpEffects(game);
+  recordProgress();
+  rollChoices(game.player, game.choices);
+  game.levelupTimer = CONFIG.xp.levelUpLockout;
+  input.cancelPointer(); // 손가락을 떼지 않은 채로 카드가 눌리는 것 방지
+  game.state = 'levelup';
+}
+
+function chooseCard(index) {
+  const card = game.choices[index];
+  if (!card) return;
+  applyUpgrade(game, card);
+  game.pendingLevelUps--;
+  input.cancelPointer();
+  if (game.pendingLevelUps > 0) {
+    rollChoices(game.player, game.choices);
+    game.levelupTimer = CONFIG.xp.levelUpLockout;
+  } else {
+    game.choices.length = 0;
+    game.state = 'play';
   }
 }
 
-function updateClear(dt) {
-  if (input.wasPressed('KeyP') || input.blurred || pauseButtonTapped()) {
-    game.state = 'paused';
-    game.pausedFrom = 'clear';
-    return;
+function updateLevelUp(dt) {
+  game.levelupTimer = Math.max(0, game.levelupTimer - dt);
+  if (game.levelupTimer > 0) return; // 뜬 직후에는 실수로 눌러도 선택 안 됨
+  const keys = ['Digit1', 'Digit2', 'Digit3'];
+  const numpad = ['Numpad1', 'Numpad2', 'Numpad3'];
+  for (let i = 0; i < game.choices.length; i++) {
+    if (input.wasPressed(keys[i], numpad[i])) {
+      chooseCard(i);
+      return;
+    }
   }
-  updatePlayer(game, dt, input); // 쉬는 동안에도 움직일 수 있어요
-  updateCamera(game.cam, game.player, dt);
-  game.clearTimer -= dt;
-  if (game.clearTimer <= 0) {
-    game.level++;
-    recordProgress();
-    startLevel();
-    game.state = 'play';
+  for (const c of input.clicks) {
+    for (let i = 0; i < game.choices.length; i++) {
+      if (hitRect(c, LEVELUP_LAYOUT.cards[i])) {
+        chooseCard(i);
+        return;
+      }
+    }
   }
 }
 
@@ -242,10 +277,9 @@ function updatePaused() {
   }
   if (resume || toTitle) input.cancelPointer();
   if (resume) {
-    game.state = game.pausedFrom || 'play';
-    game.pausedFrom = null;
+    game.state = 'play';
   } else if (toTitle) {
-    game.pausedFrom = null;
+    recordProgress(); // 도중에 나가도 지금까지의 기록은 남겨요
     game.state = 'title';
   }
 }
@@ -287,12 +321,12 @@ function frame(now) {
   switch (game.state) {
     case 'title': updateTitle(); break;
     case 'play': updatePlay(dt); break;
-    case 'clear': updateClear(dt); break;
+    case 'levelup': updateLevelUp(dt); break;
     case 'paused': updatePaused(); break;
     case 'gameover': updateGameOver(); break;
     default: break;
   }
-  if (game.state !== 'paused' && game.state !== 'title') updateEffects(game, dt);
+  if (game.state === 'play' || game.state === 'gameover') updateEffects(game, dt);
 
   // 게임 좌표(540×960) → 캔버스 픽셀
   ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);

@@ -14,6 +14,14 @@ export function createPlayer() {
     hp: PCFG.maxHp,
     maxHp: PCFG.maxHp,
     speed: PCFG.speed,
+    pickupRange: PCFG.pickupRange, // 아이템·경험치 획득 범위
+    // 레벨업 강화로 올라가는 능력치(처음엔 기본값)
+    damageMul: 1, // 공격력 배율
+    fireRateMul: 1, // 공격 속도 배율
+    extraShots: 0, // 추가 발사체 수
+    pierce: 0, // 관통(몇 마리를 더 뚫는지)
+    rangeMul: 1, // 사거리 배율
+    upgradeLevels: {}, // 강화별로 몇 번 골랐는지
     fireTimer: 0,
     invincibleTimer: 0,
     shieldTimer: 0,
