@@ -1,7 +1,7 @@
 // 꽃잎 회오리: 떡 주위에 꽃잎이 휘몰아쳐 곰팡이를 밀어내며 때려요
 import { CONFIG } from '../config.js';
 import { damageEnemy, MAX_ENEMY_RADIUS } from '../enemies.js';
-import { addRing } from '../effects.js';
+import { addRing, addSpark, addFlash } from '../effects.js';
 
 const C = CONFIG.skills.petals;
 const nearby = [];
@@ -18,6 +18,8 @@ export default {
     s.active = C.duration;
     s.tick = 0;
     addRing(game, game.player.x, game.player.y, C.radius * game.player.rangeMul, C.color);
+    addSpark(game, game.player.x, game.player.y, '#ffd0de', 20, 300, 4.5, 0.8);
+    addFlash(game, '#ffe0ec', 0.15, 0.22);
   },
 
   update(game, dt, s) {
@@ -27,6 +29,10 @@ export default {
     const doTick = s.tick <= 0;
     if (doTick) s.tick += C.tick;
     const R = C.radius * p.rangeMul;
+    if (Math.random() < dt * 20) { // 꽃잎이 흩날려요
+      const a = Math.random() * Math.PI * 2;
+      addSpark(game, p.x + Math.cos(a) * R * 0.8, p.y + Math.sin(a) * R * 0.8, '#ffc4d6', 1, 90, 3.5, 0.6);
+    }
     const dmg = C.damage * p.damageMul;
     game.grid.query(p.x, p.y, R + MAX_ENEMY_RADIUS, nearby);
     for (let i = 0; i < nearby.length; i++) {

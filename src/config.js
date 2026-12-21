@@ -31,7 +31,7 @@ export const CONFIG = {
 
   // ---------------- 디버그 ----------------
   debug: {
-    showFps: true, // 오른쪽 아래 FPS 표시
+    showFps: false, // 오른쪽 아래 FPS 표시
     stressKey: true, // F2 키로 곰팡이 100마리 소환(성능 시험용)
   },
 
@@ -53,8 +53,8 @@ export const CONFIG = {
     zoneTop: 0.42, // 화면 높이의 이 비율보다 아래를 누르면 조이스틱(위쪽은 버튼 영역)
     tapMaxMove: 14, // 이 거리(px)보다 덜 움직이고 떼면 '톡 터치'(= 그 자리로 이동)
     tapMaxTime: 280, // 이 시간(ms)보다 짧게 떼면 '톡 터치'
-    homeX: 104, // 조이스틱 기본 위치(왼쪽 아래) — 손대기 전 안내로 보여줌
-    homeY: 830,
+    homeX: 96, // 조이스틱 기본 위치(왼쪽 아래) — 손대기 전 안내로 보여줌
+    homeY: 770,
   },
 
   // ---------------- 무기(자동 공격) ----------------
@@ -416,6 +416,84 @@ export const CONFIG = {
       slamDamage: 26, // 부딪힐 때 피해
       slamCooldown: 0.35, // 같은 곰팡이를 다시 짓누르기까지 시간
     },
+
+    // 불꽃놀이: 곰팡이들 머리 위로 불꽃을 쏘아 올려 펑펑 터뜨려요(넓게 흩어진 적에게 강함)
+    firework: {
+      name: '불꽃놀이',
+      desc: '불꽃을 쏘아 올려 곰팡이 위에서 펑펑 터뜨려요',
+      color: '#ffb36b',
+      cooldown: 24,
+      duration: 1.8, // 불꽃을 쏘는 시간
+      rockets: 9, // 불꽃 수
+      radius: 95, // 터지는 크기
+      damage: 48,
+      flight: 0.35, // 날아가는 시간
+    },
+
+    // 번개: 곰팡이 여러 마리에게 번개가 연달아 내리꽂혀요(큰 곰팡이·보스에게 강함)
+    lightning: {
+      name: '번개',
+      desc: '곰팡이 여럿에게 번개가 연달아 내리꽂혀요',
+      color: '#ffe45c',
+      cooldown: 22,
+      strikes: 8, // 번개 수
+      interval: 0.11, // 번개 사이 시간
+      damage: 90,
+      chain: 70, // 맞은 곳 주변에 퍼지는 크기(피해 절반)
+      stun: 0.5,
+      range: 520, // 이 거리 안의 곰팡이를 노려요
+    },
+
+    // 별똥 소나기: 떡 주위에 별똥별이 쏟아져요. 떨어질 자리는 먼저 표시돼요
+    meteor: {
+      name: '별똥 소나기',
+      desc: '떡 주위에 별똥별이 쏟아져 쾅쾅 터져요',
+      color: '#ff8a5c',
+      cooldown: 28,
+      duration: 3.2, // 쏟아지는 시간
+      interval: 0.17, // 별똥별 간격
+      radius: 85, // 터지는 크기
+      damage: 55,
+      fall: 0.55, // 표시된 뒤 떨어지는 데 걸리는 시간
+      spread: 340, // 떡 주위 이 거리 안에 떨어져요
+    },
+
+    // 꿀 약: 달콤한 꿀 기운으로 체력을 크게 채워요(가득이면 보호막으로)
+    nectar: {
+      name: '꿀 약',
+      desc: '체력을 크게 채우고 잠깐 안전해져요',
+      color: '#ffb0cc',
+      cooldown: 34,
+      duration: 1.6,
+      heal: 40, // 최대 체력의 % 회복
+      safe: 1.0, // 잠깐 무적 시간
+    },
+
+    // 꿀 소용돌이: 곰팡이 무리 한가운데에 소용돌이를 만들어 끌어당기며 때려요
+    vortex: {
+      name: '꿀 소용돌이',
+      desc: '곰팡이를 한곳으로 끌어모아 계속 때려요',
+      color: '#b56cff',
+      cooldown: 30,
+      duration: 3.6,
+      radius: 240,
+      pull: 240, // 끌어당기는 속도
+      damage: 15,
+      tick: 0.3,
+      range: 520, // 이 거리 안의 곰팡이 쪽에 만들어요
+    },
+
+    // 서리 폭풍: 차가운 바람이 퍼지며 곰팡이를 꽁꽁 얼려요(보스는 느려져요)
+    frost: {
+      name: '서리 폭풍',
+      desc: '차가운 바람으로 곰팡이를 꽁꽁 얼려요',
+      color: '#8fdcff',
+      cooldown: 30,
+      duration: 0.9, // 바람이 퍼지는 시간
+      radius: 320,
+      damage: 34,
+      freeze: 2.6, // 얼어붙는 시간
+    },
   },
 
   // ---------------- 레벨업 강화 카드 ----------------
@@ -512,7 +590,7 @@ export const CONFIG = {
     gridCellSize: 64, // 충돌 검사용 칸 크기
     enemyPoolSize: 500, // 미리 만들어 둘 적 수
     bulletPoolSize: 300, // 미리 만들어 둘 발사체 수
-    maxEffects: 300, // 터짐 효과 최대 수
+    maxEffects: 480, // 터짐 효과 최대 수
     maxFrameTime: 0.05, // 한 프레임 최대 시간(렉 걸려도 순간이동 방지)
   },
 };

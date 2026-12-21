@@ -8,12 +8,20 @@ import petals from './petals.js';
 import timestop from './timestop.js';
 import giant from './giant.js';
 import mallet from './mallet.js';
+import firework from './firework.js';
+import lightning from './lightning.js';
+import meteor from './meteor.js';
+import nectar from './nectar.js';
+import vortex from './vortex.js';
+import frost from './frost.js';
 
-const MODULES = [petals, timestop, giant, mallet];
+const MODULES = [petals, timestop, giant, mallet, firework, lightning, meteor, nectar, vortex, frost];
 const BY_ID = {};
 for (const m of MODULES) BY_ID[m.id] = m;
 
-const SKILL_SFX = { petals: 'skillPetals', timestop: 'skillTime', giant: 'skillGiant', mallet: 'skillMallet' };
+const SKILL_SFX = { petals: 'skillPetals', timestop: 'skillTime', giant: 'skillGiant', mallet: 'skillMallet',
+  firework: 'skillFirework', lightning: 'skillBolt', meteor: 'skillMeteor', nectar: 'skillNectar', vortex: 'skillVortex', frost: 'skillFrost',
+};
 
 export const SKILL_IDS = MODULES.map((m) => m.id);
 

@@ -144,7 +144,7 @@ export function upgradeName(id) {
 export function cardInfo(card, player) {
   if (isSpecialCard(card.id)) {
     const d = U.specials[card.id.slice(SPECIAL_PREFIX.length)];
-    return { name: d.name, kind: '특수', text: d.text.replace('{v}', card.value), sub: '작은 왕곰팡이 처치 보상' };
+    return { name: d.name, kind: '보스 보상', text: d.text.replace('{v}', card.value), sub: '작은 왕곰팡이를 쓰러뜨려서 받았어요' };
   }
   if (isSkillCard(card.id)) {
     const sid = card.id.slice(SKILL_PREFIX.length);

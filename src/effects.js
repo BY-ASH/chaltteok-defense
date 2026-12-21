@@ -22,12 +22,52 @@ export function addText(game, x, y, text, color) {
   addEffect(game, { kind: 'text', x, y, text, color, dur: 0.9 });
 }
 
+// 반짝이는 작은 알갱이들이 사방으로 튀어요(스킬을 화려하게)
+export function addSpark(game, x, y, color, n = 12, speed = 240, size = 4, dur = 0.6) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const v = speed * (0.35 + Math.random() * 0.65);
+    addEffect(game, {
+      kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color,
+      size: size * (0.6 + Math.random() * 0.8), dur: dur * (0.6 + Math.random() * 0.6),
+    });
+  }
+}
+
+// 번개 줄기: 위에서 아래로 꺾이며 내려오는 선
+export function addBolt(game, x1, y1, x2, y2, color) {
+  const pts = [x1, y1];
+  const n = 7;
+  const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+  const nx = -(y2 - y1) / len;
+  const ny = (x2 - x1) / len;
+  for (let i = 1; i < n; i++) {
+    const k = i / n;
+    const j = (Math.random() - 0.5) * 46;
+    pts.push(x1 + (x2 - x1) * k + nx * j, y1 + (y2 - y1) * k + ny * j);
+  }
+  pts.push(x2, y2);
+  addEffect(game, { kind: 'bolt', pts, color, dur: 0.28 });
+}
+
+// 화면 전체가 잠깐 번쩍(색, 시간, 진하기)
+export function addFlash(game, color, dur = 0.18, alpha = 0.45) {
+  game.flash = { color, dur, alpha, t: 0 };
+}
+
 export function updateEffects(game, dt) {
+  if (game.flash && (game.flash.t += dt) >= game.flash.dur) game.flash = null;
   const list = game.effects;
   let i = 0;
   while (i < list.length) {
     const e = list[i];
     e.t += dt;
+    if (e.kind === 'spark') {
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      e.vx *= 0.94;
+      e.vy *= 0.94;
+    }
     if (e.t >= e.dur) {
       list[i] = list[list.length - 1];
       list.pop();

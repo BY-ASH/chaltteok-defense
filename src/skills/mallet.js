@@ -1,7 +1,8 @@
 // 떡메치기: 커다란 떡메로 땅을 세 번 내리쳐요. 충격파가 퍼지며 주변을 크게 때리고 잠깐 멈추게 해요
 import { CONFIG } from '../config.js';
 import { damageEnemy, MAX_ENEMY_RADIUS } from '../enemies.js';
-import { addRing } from '../effects.js';
+import { addRing, addSpark, addFlash } from '../effects.js';
+import { sfx } from '../audio.js';
 
 const C = CONFIG.skills.mallet;
 const GAP = 0.3; // 내리치는 간격(초)
@@ -41,6 +42,10 @@ export default {
         if (e.alive && !e.boss) e.stunT = C.stun; // 왕곰팡이는 멈추지 않아요
       }
       addRing(game, p.x, p.y, R, C.color);
+      addRing(game, p.x, p.y, R * 0.6, '#ffffff');
+      addSpark(game, p.x, p.y, '#e8d2b4', 18, 340, 5, 0.7);
+      addFlash(game, '#fff0d8', 0.1, 0.2);
+      sfx('boomSmall');
     }
     for (let i = 0; i < s.waves.length; i++) s.waves[i].t += dt;
   },

@@ -301,6 +301,14 @@ const SFX = {
       noise(0.2, 0.35, 600);
     },
   },
+  skillFirework: { gap: 0.2, play: () => { arp([72, 76, 79, 84], 0.05, 'triangle', 0.2); noise(0.3, 0.12, 2500, 'bandpass'); } },
+  skillBolt: { gap: 0.2, play: () => { noise(0.25, 0.3, 4000, 'highpass'); tone(1400, 0.18, 'sawtooth', 0.18, 200); } },
+  skillMeteor: { gap: 0.2, play: () => { tone(500, 0.5, 'sawtooth', 0.16, 90); noise(0.4, 0.15, 900); } },
+  skillNectar: { gap: 0.2, play: () => arp([79, 83, 86, 91, 95], 0.07, 'sine', 0.24) },
+  skillVortex: { gap: 0.2, play: () => { tone(160, 0.7, 'sine', 0.3, 520); tone(240, 0.7, 'triangle', 0.14, 700); } },
+  skillFrost: { gap: 0.2, play: () => { noise(0.5, 0.18, 5000, 'highpass'); arp([96, 91, 88, 84], 0.06, 'sine', 0.2); } },
+  boomSmall: { gap: 0.06, play: () => { tone(140, 0.16, 'sine', 0.28, 60); noise(0.12, 0.18, 1200); } },
+  zap: { gap: 0.05, play: () => { noise(0.1, 0.2, 3500, 'highpass'); tone(900, 0.1, 'sawtooth', 0.1, 150); } },
   bossAppear: {
     gap: 0.5,
     play: () => {

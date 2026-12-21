@@ -1,7 +1,7 @@
 // 거대 떡: 크게 부풀어 부딪힌 곰팡이를 짓누르고, 그동안은 피해를 받지 않아요
 //  (부딪힘 판정은 player.js 의 checkPlayerHits, 크게 그리는 건 render.js 의 drawPlayer 에서 해요)
 import { CONFIG } from '../config.js';
-import { addRing } from '../effects.js';
+import { addRing, addSpark, addFlash } from '../effects.js';
 
 const C = CONFIG.skills.giant;
 
@@ -15,6 +15,9 @@ export default {
     s.active = C.duration;
     p.giantTimer = C.duration;
     addRing(game, p.x, p.y, 140, C.color);
+    addRing(game, p.x, p.y, 220, '#ffffff');
+    addSpark(game, p.x, p.y, '#ffe08a', 22, 320, 5, 0.8);
+    addFlash(game, '#fff3c4', 0.2, 0.3);
   },
 
   drawIcon(ctx, x, y, r) {

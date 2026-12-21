@@ -29,7 +29,8 @@ export function makeEnemy() {
     boomCD: 0, // 송편 부메랑에 또 맞기까지 남은 시간
     slowT: 0, // 식혜 웅덩이 안에 있어서 느려지는 남은 시간
     skillCD: 0, // 스킬(거대 떡)에 또 맞기까지 남은 시간
-    stunT: 0, // 떡메치기에 맞아 멈춰 있는 남은 시간
+    stunT: 0, // 떡메치기·서리 폭풍에 맞아 멈춰 있는 남은 시간
+    frostT: 0, // 얼어붙은 모습으로 그리는 남은 시간
     phase: 0, // 말랑말랑 흔들림용
     entered: false, // 화면 안으로 한 번이라도 들어왔는지
   };
@@ -82,6 +83,7 @@ export function spawnEnemy(game, typeId) {
   e.slowT = 0;
   e.skillCD = 0;
   e.stunT = 0;
+  e.frostT = 0;
   e.phase = Math.random() * Math.PI * 2;
   e.entered = false;
 
@@ -131,7 +133,7 @@ export function spawnBoss(game, kind = 'stage') {
   e.maxHp = e.hp = t.hp * grow * enemyHpMultiplier(0, game.level);
   e.damage = t.damage * enemyDamageMultiplier(game.level);
   e.flash = 0;
-  e.orbCD = e.boomCD = e.slowT = e.skillCD = e.stunT = 0;
+  e.orbCD = e.boomCD = e.slowT = e.skillCD = e.stunT = e.frostT = 0;
   e.phase = 0;
   e.entered = true;
   e.bossState = 'chase';
@@ -253,6 +255,7 @@ export function updateEnemies(game, dt) {
     if (e.boomCD > 0) e.boomCD -= dt;
     if (e.slowT > 0) e.slowT -= dt;
     if (e.skillCD > 0) e.skillCD -= dt;
+    if (e.frostT > 0) e.frostT -= dt;
     if (e.stunT > 0) {
       e.stunT -= dt;
       continue; // 떡메치기에 맞아 잠깐 멈춤

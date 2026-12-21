@@ -46,9 +46,9 @@ export const HUD_LAYOUT = {
   pause: { x: W - 44, y: 46, r: 28 },
 };
 
-// 특수 스킬 버튼(오른쪽 아래, 엄지로 누르기 쉽게 지름 88px). 위로 쌓아요
+// 특수 스킬 버튼(화면 아래쪽 가로 한 줄, 엄지로 누르기 쉽게 지름 84px)
 export const SKILL_LAYOUT = {
-  slots: [0, 1, 2, 3].map((i) => ({ x: W - 62, y: H - 84 - i * 104, r: 44 })),
+  slots: [0, 1, 2, 3].map((i) => ({ x: 132 + i * 92, y: H - 64, r: 42 })),
 };
 
 export const PAUSE_LAYOUT = {
@@ -257,8 +257,9 @@ function drawEnemies(ctx, game) {
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
     if (!e.alive || !inView(game.cam, e.x, e.y, e.r * 2)) continue; // 화면 밖은 안 그림
-    const variant = e.flash > 0 ? 'flash' : frozen ? 'frozen' : 'normal';
-    drawEnemy(ctx, e, variant, frozen ? 0 : Math.sin(e.phase) * 0.06);
+    const iced = frozen || e.frostT > 0;
+    const variant = e.flash > 0 ? 'flash' : iced ? 'frozen' : 'normal';
+    drawEnemy(ctx, e, variant, iced ? 0 : Math.sin(e.phase) * 0.06);
   }
 }
 
@@ -460,6 +461,23 @@ function drawEffects(ctx, game) {
       ctx.stroke();
     } else if (e.kind === 'text') {
       text(ctx, e.text, e.x, e.y - k * 30, 16, e.color);
+    } else if (e.kind === 'spark') {
+      ctx.fillStyle = e.color;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, Math.max(0.5, e.size * (1 - k * 0.6)), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (e.kind === 'bolt') {
+      const pts = e.pts;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      for (let pass = 0; pass < 2; pass++) { // 바깥 빛 + 안쪽 흰 줄기
+        ctx.strokeStyle = pass === 0 ? e.color : '#ffffff';
+        ctx.lineWidth = pass === 0 ? 11 : 4;
+        ctx.beginPath();
+        ctx.moveTo(pts[0], pts[1]);
+        for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+        ctx.stroke();
+      }
     }
   }
   ctx.globalAlpha = 1;
@@ -657,6 +675,12 @@ export function drawGame(ctx, game) {
   ctx.restore();
 
   // 2) 화면 전체 색 효과
+  if (game.flash) {
+    ctx.globalAlpha = game.flash.alpha * (1 - game.flash.t / game.flash.dur);
+    ctx.fillStyle = game.flash.color;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+  }
   if (game.freezeTimer > 0) {
     ctx.fillStyle = 'rgba(168, 220, 240, 0.15)';
     ctx.fillRect(0, 0, W, H);
@@ -800,7 +824,7 @@ function drawSkillButtons(ctx, game) {
     if (sk.active > 0) {
       ctx.strokeStyle = C.color;
       ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r - 3, -Math.PI / 2, -Math.PI / 2 + (sk.active / C.duration) * Math.PI * 2);
+      ctx.arc(b.x, b.y, b.r - 3, -Math.PI / 2, -Math.PI / 2 + Math.min(1, sk.active / C.duration) * Math.PI * 2);
       ctx.stroke();
     } else if (ready) {
       ctx.strokeStyle = C.color;
@@ -819,7 +843,7 @@ function drawSkillButtons(ctx, game) {
       ctx.fill();
       text(ctx, `${Math.ceil(sk.cd)}`, b.x, b.y, 26, '#ffffff');
     }
-    if (keyHint) text(ctx, `[${i + 1}]`, b.x, b.y + b.r + 12, 13, TEXT_SOFT);
+    if (keyHint) text(ctx, `[${i + 1}]`, b.x, b.y + b.r + 9, 12, TEXT_SOFT);
   }
 }
 

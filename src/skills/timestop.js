@@ -1,6 +1,6 @@
 // 시간 멈춤: 곰팡이가 모두 얼어붙고, 그동안 떡은 더 빠르게 공격해요
 import { CONFIG } from '../config.js';
-import { addRing } from '../effects.js';
+import { addRing, addSpark, addFlash } from '../effects.js';
 
 const C = CONFIG.skills.timestop;
 
@@ -15,6 +15,9 @@ export default {
     game.freezeTimer = Math.max(game.freezeTimer, C.duration); // 곰팡이 정지
     p.hasteTimer = C.duration; // 공격 속도 증가(무기들이 읽어 가요)
     addRing(game, p.x, p.y, 320, C.color);
+    addRing(game, p.x, p.y, 200, '#ffffff');
+    addSpark(game, p.x, p.y, '#d8f3ff', 24, 340, 4, 0.9);
+    addFlash(game, '#d8f3ff', 0.3, 0.35);
   },
 
   drawIcon(ctx, x, y, r) {
