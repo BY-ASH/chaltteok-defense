@@ -1,0 +1,136 @@
+// =====================================================================
+//  찰떡방위대 · 게임 수치 설정 파일
+//  속도·체력·확률·시간 같은 숫자는 전부 여기서 조정해요.
+//  (단위: 거리 = 픽셀, 시간 = 초, 속도 = 초당 픽셀)
+// =====================================================================
+
+export const CONFIG = {
+  // ---------------- 맵(화면) ----------------
+  map: {
+    width: 960,
+    height: 640,
+    background: '#fbeee4', // 연한 살구색 떡판
+    dotColor: '#f5ddd0', // 바닥 점무늬 색
+    dotGap: 40, // 점무늬 간격
+  },
+
+  // ---------------- 디버그 ----------------
+  debug: {
+    showFps: true, // 오른쪽 아래 FPS 표시
+    stressKey: true, // F2 키로 곰팡이 100마리 소환(성능 시험용)
+  },
+
+  // ---------------- 플레이어(떡) ----------------
+  player: {
+    radius: 18, // 몸 크기
+    speed: 210, // 이동 속도
+    maxHp: 100, // 최대 체력
+    invincibleTime: 0.8, // 맞은 뒤 무적 시간
+    pickupRange: 26, // 아이템 획득 범위(몸 크기에 더해짐)
+    mouseStopDistance: 4, // 마우스 목표 지점에 이만큼 가까우면 멈춤
+  },
+
+  // ---------------- 자동 공격 ----------------
+  weapon: {
+    fireInterval: 0.42, // 발사 간격(작을수록 빠름)
+    damage: 10, // 한 발 공격력
+    projectiles: 1, // 한 번에 쏘는 발사체 수
+    spreadAngle: 0.18, // 발사체가 여러 개일 때 사이 각도(라디안)
+    range: 420, // 이 거리 안의 적만 조준
+    bulletSpeed: 480,
+    bulletRadius: 6,
+    bulletLife: 1.2, // 발사체가 날아가는 최대 시간
+  },
+
+  // ---------------- 곰팡이 군단(적) ----------------
+  //  startLevel: 이 레벨부터 등장
+  //  weight / weightPerLevel: 등장 비율(레벨마다 weightPerLevel 만큼 늘어남)
+  enemies: {
+    spore: {
+      name: '포자', // 직진형: 한 방향으로 쭉 지나감
+      behavior: 'straight',
+      radius: 9,
+      speed: 150,
+      hp: 10,
+      damage: 8,
+      color: '#9fd48c',
+      startLevel: 1,
+      weight: 5,
+      weightPerLevel: 0.2,
+      aimSpread: 0.35, // 플레이어 방향에서 이만큼(라디안) 흔들려서 출발
+    },
+    blob: {
+      name: '동글곰팡이', // 추적형: 떡을 졸졸 따라옴
+      behavior: 'chase',
+      radius: 13,
+      speed: 72,
+      hp: 22,
+      damage: 10,
+      color: '#c3a6ec',
+      startLevel: 1,
+      weight: 4,
+      weightPerLevel: 0.4,
+    },
+    lump: {
+      name: '곰팡이 덩어리', // 탱커형: 느리지만 단단함
+      behavior: 'chase',
+      radius: 24,
+      speed: 38,
+      hp: 90,
+      damage: 18,
+      color: '#8fb0cf',
+      startLevel: 2,
+      weight: 0.8,
+      weightPerLevel: 0.5,
+    },
+  },
+
+  // ---------------- 적 등장 규칙 ----------------
+  spawn: {
+    baseInterval: 0.9, // 1레벨 등장 간격
+    intervalDecay: 0.86, // 레벨마다 간격에 곱함(작을수록 빨리 촘촘해짐)
+    minInterval: 0.12, // 등장 간격 하한
+    batchBase: 1, // 한 번에 나오는 수(1레벨)
+    batchPerLevel: 0.5, // 레벨마다 한 번에 나오는 수 증가량
+    speedPerLevel: 0.05, // 레벨마다 적 속도 +5%
+    hpPerLevel: 0.12, // 레벨마다 적 체력 +12%
+    maxEnemies: 450, // 동시에 존재할 수 있는 최대 적 수
+    separation: 0.6, // 추적형끼리 밀어내는 힘(0이면 겹침)
+  },
+
+  // ---------------- 레벨(스테이지) ----------------
+  level: {
+    baseDuration: 30, // 1레벨 생존 시간
+    durationPerLevel: 3, // 레벨마다 늘어나는 시간
+    maxDuration: 90, // 최대 생존 시간
+    clearDelay: 2, // 클리어 화면 보여주는 시간
+    clearHeal: 15, // 클리어 시 회복량
+  },
+
+  // ---------------- 아이템 ----------------
+  items: {
+    spawnInterval: 6, // 아이템 등장 간격
+    firstSpawnDelay: 3, // 레벨 시작 후 첫 아이템까지 시간
+    lifeTime: 9, // 맵에 머무는 시간
+    blinkBefore: 2, // 사라지기 전 깜빡이는 시간
+    radius: 14,
+    maxOnMap: 3,
+    edgeMargin: 50, // 맵 가장자리에서 떨어진 거리
+    types: {
+      bomb: { name: '폭탄', weight: 2, color: '#ffb4a2', radius: 190, damage: 999 },
+      ice: { name: '얼음', weight: 2, color: '#a8dcf0', duration: 3 },
+      shield: { name: '방어막', weight: 2, color: '#ffe08a', duration: 5 },
+      speed: { name: '속도', weight: 2, color: '#b5ead7', duration: 5, multiplier: 1.6 },
+      heal: { name: '회복', weight: 2, color: '#ffc4d6', amount: 30 },
+    },
+  },
+
+  // ---------------- 성능 ----------------
+  performance: {
+    gridCellSize: 64, // 충돌 검사용 칸 크기
+    enemyPoolSize: 500, // 미리 만들어 둘 적 수
+    bulletPoolSize: 300, // 미리 만들어 둘 발사체 수
+    maxEffects: 300, // 터짐 효과 최대 수
+    maxFrameTime: 0.05, // 한 프레임 최대 시간(렉 걸려도 순간이동 방지)
+  },
+};

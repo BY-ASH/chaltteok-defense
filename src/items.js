@@ -1,0 +1,107 @@
+// 아이템: 맵에 무작위로 나타나고, 먹으면 잠깐 스킬이 발동해요.
+import { CONFIG } from './config.js';
+import { circlesOverlap } from './collision.js';
+import { damageEnemy } from './enemies.js';
+import { addRing, addText } from './effects.js';
+
+const ICFG = CONFIG.items;
+const TYPES = ICFG.types;
+const TYPE_IDS = Object.keys(TYPES);
+const { width: W, height: H } = CONFIG.map;
+
+function pickItemType() {
+  const total = TYPE_IDS.reduce((s, id) => s + TYPES[id].weight, 0);
+  let roll = Math.random() * total;
+  for (const id of TYPE_IDS) {
+    roll -= TYPES[id].weight;
+    if (roll <= 0) return id;
+  }
+  return TYPE_IDS[0];
+}
+
+export function spawnItem(game, typeId = pickItemType()) {
+  const m = ICFG.edgeMargin;
+  const p = game.player;
+  // 떡 바로 옆에는 나오지 않게 몇 번 다시 뽑기
+  let x;
+  let y;
+  for (let tries = 0; tries < 8; tries++) {
+    x = m + Math.random() * (W - m * 2);
+    y = m + Math.random() * (H - m * 2);
+    if (Math.hypot(x - p.x, y - p.y) > 120) break;
+  }
+  game.items.push({ type: typeId, x, y, r: ICFG.radius, life: ICFG.lifeTime, age: 0 });
+}
+
+export function updateItems(game, dt) {
+  // 등장
+  game.itemTimer -= dt;
+  if (game.itemTimer <= 0) {
+    game.itemTimer = ICFG.spawnInterval;
+    if (game.items.length < ICFG.maxOnMap) spawnItem(game);
+  }
+
+  // 시간 흐름 + 획득
+  const p = game.player;
+  const reach = p.r + CONFIG.player.pickupRange;
+  const list = game.items;
+  let i = 0;
+  while (i < list.length) {
+    const it = list[i];
+    it.life -= dt;
+    it.age += dt;
+    let remove = it.life <= 0;
+    if (!remove && circlesOverlap(p.x, p.y, reach, it.x, it.y, it.r)) {
+      applyItem(game, it.type);
+      remove = true;
+    }
+    if (remove) {
+      list[i] = list[list.length - 1];
+      list.pop();
+    } else {
+      i++;
+    }
+  }
+}
+
+// 아이템 효과 발동
+export function applyItem(game, typeId) {
+  const p = game.player;
+  const t = TYPES[typeId];
+  switch (typeId) {
+    case 'bomb': {
+      // 주변 곰팡이 한 번에 처치
+      const list = game.enemies.active;
+      const r2 = t.radius * t.radius;
+      for (let i = 0; i < list.length; i++) {
+        const e = list[i];
+        if (!e.alive) continue;
+        const dx = e.x - p.x;
+        const dy = e.y - p.y;
+        if (dx * dx + dy * dy <= r2) damageEnemy(game, e, t.damage);
+      }
+      addRing(game, p.x, p.y, t.radius, t.color);
+      break;
+    }
+    case 'ice':
+      game.freezeTimer = Math.max(game.freezeTimer, t.duration);
+      break;
+    case 'shield':
+      p.shieldTimer = Math.max(p.shieldTimer, t.duration);
+      break;
+    case 'speed':
+      p.speedTimer = Math.max(p.speedTimer, t.duration);
+      break;
+    case 'heal':
+      p.hp = Math.min(p.maxHp, p.hp + t.amount);
+      addText(game, p.x, p.y - p.r - 10, `+${t.amount}`, '#ff8fab');
+      return;
+    default:
+      return;
+  }
+  addText(game, p.x, p.y - p.r - 10, `${t.name}!`, '#8a6a5c');
+}
+
+export function itemTypeInfo(typeId) {
+  return TYPES[typeId];
+}

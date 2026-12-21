@@ -1,0 +1,101 @@
+// 플레이어(떡): 이동, 체력, 피격, 버프 시간
+import { CONFIG } from './config.js';
+import { circlesOverlap } from './collision.js';
+import { MAX_ENEMY_RADIUS } from './enemies.js';
+
+const PCFG = CONFIG.player;
+const { width: W, height: H } = CONFIG.map;
+
+export function createPlayer() {
+  return {
+    x: W / 2,
+    y: H / 2,
+    r: PCFG.radius,
+    hp: PCFG.maxHp,
+    maxHp: PCFG.maxHp,
+    speed: PCFG.speed,
+    fireTimer: 0,
+    invincibleTimer: 0,
+    shieldTimer: 0,
+    speedTimer: 0,
+    hurtTimer: 0, // 맞은 표정 유지 시간
+    lookX: 0, // 바라보는 방향(-1 ~ 1)
+    moving: false,
+    walkPhase: 0,
+  };
+}
+
+export function currentSpeed(p) {
+  const mult = p.speedTimer > 0 ? CONFIG.items.types.speed.multiplier : 1;
+  return p.speed * mult;
+}
+
+export function updatePlayer(game, dt, input) {
+  const p = game.player;
+  let mx = 0;
+  let my = 0;
+
+  const key = input.keyboardMove();
+  if (key.x !== 0 || key.y !== 0) {
+    // 키보드를 누르면 마우스 목표는 취소
+    input.clearMouseTarget();
+    mx = key.x;
+    my = key.y;
+  } else if (input.mouseTarget) {
+    const dx = input.mouseTarget.x - p.x;
+    const dy = input.mouseTarget.y - p.y;
+    const d = Math.hypot(dx, dy);
+    if (d > PCFG.mouseStopDistance) {
+      mx = dx / d;
+      my = dy / d;
+    } else if (!input.mouseDown) {
+      input.mouseTarget = null; // 도착
+    }
+  }
+
+  const sp = currentSpeed(p);
+  // 마우스 목표를 지나치지 않게 마지막 걸음은 남은 거리만큼만
+  let step = sp * dt;
+  if (input.mouseTarget && key.x === 0 && key.y === 0) {
+    step = Math.min(step, Math.hypot(input.mouseTarget.x - p.x, input.mouseTarget.y - p.y));
+  }
+  p.x += mx * step;
+  p.y += my * step;
+
+  // 맵 밖으로 못 나가게
+  p.x = Math.max(p.r, Math.min(W - p.r, p.x));
+  p.y = Math.max(p.r, Math.min(H - p.r, p.y));
+
+  p.moving = mx !== 0 || my !== 0;
+  if (p.moving) {
+    p.walkPhase += dt * 14;
+    p.lookX += (mx - p.lookX) * Math.min(1, dt * 10);
+  } else {
+    p.walkPhase = 0;
+  }
+
+  // 시간 줄이기
+  p.invincibleTimer = Math.max(0, p.invincibleTimer - dt);
+  p.shieldTimer = Math.max(0, p.shieldTimer - dt);
+  p.speedTimer = Math.max(0, p.speedTimer - dt);
+  p.hurtTimer = Math.max(0, p.hurtTimer - dt);
+}
+
+const nearby = [];
+
+// 곰팡이와 부딪혔는지 검사. 맞으면 체력 감소 + 잠깐 무적
+export function checkPlayerHits(game) {
+  const p = game.player;
+  if (p.invincibleTimer > 0 || p.shieldTimer > 0) return;
+  game.grid.query(p.x, p.y, p.r + MAX_ENEMY_RADIUS, nearby);
+  for (let i = 0; i < nearby.length; i++) {
+    const e = nearby[i];
+    // 겉모습보다 판정을 조금 작게(억울한 피격 줄이기)
+    if (e.alive && circlesOverlap(p.x, p.y, p.r * 0.8, e.x, e.y, e.r * 0.85)) {
+      p.hp = Math.max(0, p.hp - e.damage);
+      p.invincibleTimer = PCFG.invincibleTime;
+      p.hurtTimer = 0.4;
+      return;
+    }
+  }
+}
