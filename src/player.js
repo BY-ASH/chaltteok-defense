@@ -2,12 +2,13 @@
 import { CONFIG } from './config.js';
 import { circlesOverlap } from './collision.js';
 import { MAX_ENEMY_RADIUS } from './enemies.js';
+import { giveStartWeapons } from './weapons/index.js';
 
 const PCFG = CONFIG.player;
 const { width: W, height: H } = CONFIG.map;
 
 export function createPlayer() {
-  return {
+  const p = {
     x: W / 2,
     y: H / 2,
     r: PCFG.radius,
@@ -23,7 +24,6 @@ export function createPlayer() {
     pierce: 0, // 관통(몇 마리를 더 뚫는지)
     rangeMul: 1, // 사거리 배율
     upgradeLevels: {}, // 강화별로 몇 번 골랐는지
-    fireTimer: 0,
     invincibleTimer: 0,
     shieldTimer: 0,
     speedTimer: 0,
@@ -33,7 +33,11 @@ export function createPlayer() {
     lookX: 0, // 바라보는 방향(-1 ~ 1)
     moving: false,
     walkPhase: 0,
+    weapons: {}, // 가진 무기(이름으로 찾기)
+    weaponList: [], // 가진 무기(순서대로 돌리기)
   };
+  giveStartWeapons(p);
+  return p;
 }
 
 // 보호막이 최대 얼마까지 쌓일 수 있는지

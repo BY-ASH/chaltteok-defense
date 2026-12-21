@@ -1,11 +1,18 @@
 // 레벨업 강화 카드: 카드 3장 뽑기, 고른 카드 적용.
-// 숫자는 config.js 의 upgrades 항목에서 바꿔요.
+//  카드는 두 종류예요 — 능력 강화(config.upgrades.list)와 무기 카드(새 무기 얻기 / 무기 레벨 올리기).
+// 숫자는 config.js 의 upgrades · weapons 항목에서 바꿔요.
 import { CONFIG } from './config.js';
 import { healPlayer } from './player.js';
 import { addText } from './effects.js';
+import { WEAPON_IDS, MAX_WEAPON_LEVEL, giveWeapon, describeWeapon } from './weapons/index.js';
 
 const U = CONFIG.upgrades;
-const IDS = Object.keys(U.list);
+const STAT_IDS = Object.keys(U.list);
+const WEAPON_PREFIX = 'weapon:';
+
+export function isWeaponCard(id) {
+  return id.startsWith(WEAPON_PREFIX);
+}
 
 // 등급 뽑기(일반 70 / 희귀 25 / 영웅 5 — config 의 weight 비율)
 function rollRarity() {
@@ -19,31 +26,47 @@ function rollRarity() {
 }
 
 // 이 등급에서 나올 수 있는 강화(최대 횟수 안 넘었고, 이미 뽑힌 것 제외, 값이 0이 아닌 것)
-function candidates(player, rarity, taken) {
-  return IDS.filter((id) => {
+function candidates(player, rarity, taken, weaponsOnly) {
+  const out = [];
+  // 무기 카드: 아직 없거나, 최대 레벨 전인 무기
+  for (const wid of WEAPON_IDS) {
+    const id = WEAPON_PREFIX + wid;
+    const have = player.weapons[wid];
+    if ((!have || have.level < MAX_WEAPON_LEVEL) && !taken.includes(id)) out.push(id);
+  }
+  if (weaponsOnly) return out;
+  for (const id of STAT_IDS) {
     const def = U.list[id];
-    return def.values[rarity] > 0
+    if (def.values[rarity] > 0
       && (player.upgradeLevels[id] || 0) < def.maxLevel
-      && !taken.includes(id);
-  });
+      && !taken.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+function valueOf(id, rarity) {
+  return isWeaponCard(id) ? U.weaponGain[rarity] : U.list[id].values[rarity];
 }
 
 // 카드 뽑기. 반환: [{ id, rarity, value }, ...] (재사용 배열에 담아요)
-export function rollChoices(player, out) {
+//  forceWeapon: 첫 장은 꼭 무기 카드로(초반에 무기를 만나게)
+export function rollChoices(player, out, forceWeapon = false) {
   out.length = 0;
   const taken = [];
   for (let n = 0; n < U.choices; n++) {
     let rarity = rollRarity();
-    let pool = candidates(player, rarity, taken);
+    const weaponsOnly = forceWeapon && n === 0;
+    let pool = candidates(player, rarity, taken, weaponsOnly);
     // 그 등급에 후보가 없으면 한 단계씩 낮춰서 찾기
     while (pool.length === 0 && rarity > 0) {
       rarity--;
-      pool = candidates(player, rarity, taken);
+      pool = candidates(player, rarity, taken, weaponsOnly);
     }
+    if (pool.length === 0 && weaponsOnly) pool = candidates(player, rarity, taken, false);
     if (pool.length === 0) break;
     const id = pool[Math.floor(Math.random() * pool.length)];
     taken.push(id);
-    out.push({ id, rarity, value: U.list[id].values[rarity] });
+    out.push({ id, rarity, value: valueOf(id, rarity) });
   }
   return out;
 }
@@ -53,10 +76,47 @@ export function cardText(card) {
   return U.list[card.id].text.replace('{v}', card.value);
 }
 
+// 강화 이름("떡피", "경단")
+export function upgradeName(id) {
+  return isWeaponCard(id) ? CONFIG.weapons[id.slice(WEAPON_PREFIX.length)].name : U.list[id].name;
+}
+
+// 카드에 그릴 내용: { name, kind, text(큰 글자), sub(작은 글자) }
+export function cardInfo(card, player) {
+  if (isWeaponCard(card.id)) {
+    const wid = card.id.slice(WEAPON_PREFIX.length);
+    const W = CONFIG.weapons[wid];
+    const have = player.weapons[wid];
+    if (!have) {
+      const lv = Math.min(MAX_WEAPON_LEVEL, card.value);
+      return { name: W.name, kind: '무기', text: `새 무기! ${W.desc}`, sub: `Lv ${lv} · ${describeWeapon(wid, lv)}` };
+    }
+    const next = Math.min(MAX_WEAPON_LEVEL, have.level + card.value);
+    return {
+      name: W.name,
+      kind: '무기',
+      text: `무기 레벨 Lv ${have.level} → Lv ${next}`,
+      sub: describeWeapon(wid, next),
+    };
+  }
+  const have = player.upgradeLevels[card.id] || 0;
+  return {
+    name: U.list[card.id].name,
+    kind: U.list[card.id].kind,
+    text: cardText(card),
+    sub: have > 0 ? `현재 Lv ${have} → Lv ${have + 1}` : '처음 얻는 강화',
+  };
+}
+
 // 고른 카드를 떡에게 적용
 export function applyUpgrade(game, card) {
   const p = game.player;
   const v = card.value;
+  if (isWeaponCard(card.id)) {
+    const wid = card.id.slice(WEAPON_PREFIX.length);
+    p.upgradeLevels[card.id] = giveWeapon(p, wid, v).level;
+    return;
+  }
   switch (card.id) {
     case 'ttokpi':
       p.maxHp += v;

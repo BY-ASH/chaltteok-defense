@@ -9,7 +9,7 @@ import { createPlayer, updatePlayer, checkPlayerHits } from './player.js';
 import {
   makeEnemy, updateSpawning, updateEnemies, spawnEnemy,
 } from './enemies.js';
-import { makeBullet, updateWeapon, updateBullets } from './weapons.js';
+import { makeBullet, updateWeapons, updateBullets } from './weapons/index.js';
 import { updateItems } from './items.js';
 import { updateEffects, addText } from './effects.js';
 import { createGemPool, updateGems, xpNeeded, levelUpEffects } from './xp.js';
@@ -201,7 +201,7 @@ function updatePlay(dt) {
   game.enemies.sweep();
 
   rebuildGrid();
-  updateWeapon(game, dt);
+  updateWeapons(game, dt);
   updateBullets(game, dt);
   checkPlayerHits(game);
   updateItems(game, dt);
@@ -226,7 +226,7 @@ function updatePlay(dt) {
 function openLevelUp() {
   levelUpEffects(game);
   recordProgress();
-  rollChoices(game.player, game.choices);
+  rollChoices(game.player, game.choices, game.level <= CONFIG.weapons.guaranteeUntilLevel);
   game.levelupTimer = CONFIG.xp.levelUpLockout;
   input.cancelPointer(); // 손가락을 떼지 않은 채로 카드가 눌리는 것 방지
   game.state = 'levelup';
@@ -239,7 +239,7 @@ function chooseCard(index) {
   game.pendingLevelUps--;
   input.cancelPointer();
   if (game.pendingLevelUps > 0) {
-    rollChoices(game.player, game.choices);
+    rollChoices(game.player, game.choices, game.level <= CONFIG.weapons.guaranteeUntilLevel);
     game.levelupTimer = CONFIG.xp.levelUpLockout;
   } else {
     game.choices.length = 0;

@@ -2,7 +2,8 @@
 import { CONFIG } from './config.js';
 import { SKINS } from './skins/index.js';
 import { formatTime } from './level.js';
-import { cardText } from './upgrades.js';
+import { cardInfo, upgradeName } from './upgrades.js';
+import { drawWeaponsUnder, drawWeaponsOver } from './weapons/index.js';
 import { barrierMax } from './player.js';
 import { drawEnemy } from './enemyArt.js';
 import { inView } from './camera.js';
@@ -116,6 +117,14 @@ function text(ctx, str, x, y, size, color = TEXT, align = 'center', weight = 'bo
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
   ctx.fillText(str, x, y);
+}
+
+// 글자가 칸(maxW)보다 길면 글자 크기를 줄여서 맞춰 그려요
+function fitText(ctx, str, x, y, size, color, maxW, align = 'left', weight = 'bold') {
+  ctx.font = `${weight} ${size}px ${FONT}`;
+  const w = ctx.measureText(str).width;
+  const fitted = w > maxW ? Math.max(11, Math.floor((size * maxW) / w)) : size;
+  text(ctx, str, x, y, fitted, color, align, weight);
 }
 
 function roundBar(ctx, x, y, w, h, ratio, back, front) {
@@ -424,12 +433,12 @@ function drawHud(ctx, game) {
 
   // 위쪽 정보 띠(배경 위에서도 글자가 잘 보이게 살짝 깔아 줌)
   if (!hudShade) {
-    hudShade = ctx.createLinearGradient(0, 0, 0, 150);
+    hudShade = ctx.createLinearGradient(0, 0, 0, 190);
     hudShade.addColorStop(0, 'rgba(251, 238, 228, 0.92)');
     hudShade.addColorStop(1, 'rgba(251, 238, 228, 0)');
   }
   ctx.fillStyle = hudShade;
-  ctx.fillRect(0, 0, W, 150);
+  ctx.fillRect(0, 0, W, 190);
 
   // 1줄: 체력(왼쪽) · 처치 수(가운데 오른쪽) · 일시정지(오른쪽)
   roundBar(ctx, 20, 30, 230, 24, p.hp / p.maxHp, 'rgba(255,255,255,0.8)', p.hp / p.maxHp > 0.3 ? '#ff9fb5' : '#ff7a8a');
@@ -466,6 +475,23 @@ function drawHud(ctx, game) {
     drawItemIcon(ctx, BUFF_KEYS[i][0], x, 138, 15);
     text(ctx, t.toFixed(1), x + 21, 138, 13, TEXT, 'left');
     n++;
+  }
+
+  // 4줄: 가진 무기(색 알약 + 이름 + 레벨)
+  let wx = 20;
+  for (const w of p.weaponList) {
+    const def = CONFIG.weapons[w.id];
+    const label = `${def.name} ${w.level}`;
+    ctx.font = `bold 13px ${FONT}`;
+    const pw = ctx.measureText(label).width + 22;
+    ctx.fillStyle = def.color;
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.roundRect(wx, 158, pw, 22, 11);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    text(ctx, label, wx + pw / 2, 169, 13, '#ffffff');
+    wx += pw + 6;
   }
 
   if (CONFIG.debug.showFps) {
@@ -538,11 +564,13 @@ export function drawGame(ctx, game) {
   ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
   drawFloor(ctx, cam);
   drawMoveTarget(ctx, game);
+  drawWeaponsUnder(ctx, game); // 식혜 웅덩이
   drawGems(ctx, game);
   drawItems(ctx, game);
   drawEnemies(ctx, game);
   drawPlayer(ctx, game);
   drawBullets(ctx, game);
+  drawWeaponsOver(ctx, game); // 경단, 송편 부메랑
   drawEffects(ctx, game);
   ctx.restore();
 
@@ -587,16 +615,17 @@ export function drawGame(ctx, game) {
 
 // 이번 판에 고른 강화 목록(일시정지·게임오버 화면에서 보여줌)
 function drawUpgradeSummary(ctx, game, offset = 0) {
-  const lv = game.player.upgradeLevels;
-  const ids = Object.keys(lv);
+  // 무기 레벨도 함께 보여줘요(시작 무기 떡꼬치 포함)
+  const lv = { ...game.player.upgradeLevels };
+  for (const w of game.player.weaponList) lv[`weapon:${w.id}`] = w.level;
+  const ids = Object.keys(lv).sort((a, b) => (b.startsWith('weapon:') ? 1 : 0) - (a.startsWith('weapon:') ? 1 : 0));
   if (ids.length === 0) return;
-  const list = CONFIG.upgrades.list;
   const top = 300 + offset;
   text(ctx, '내 강화', W / 2, top, 16, TEXT_SOFT);
   ids.forEach((id, i) => {
     const col = i % 2;
     const row = Math.floor(i / 2);
-    text(ctx, `${list[id].name}  Lv ${lv[id]}`, W / 2 + (col ? 20 : -20), top + 30 + row * 26, 16, TEXT, col ? 'left' : 'right');
+    text(ctx, `${upgradeName(id)}  Lv ${lv[id]}`, W / 2 + (col ? 20 : -20), top + 30 + row * 26, 16, TEXT, col ? 'left' : 'right');
   });
 }
 
@@ -613,7 +642,7 @@ function drawLevelUp(ctx, game) {
   const keys = !game.input?.usingTouch;
   game.choices.forEach((card, i) => {
     const b = LEVELUP_LAYOUT.cards[i];
-    const def = CONFIG.upgrades.list[card.id];
+    const info = cardInfo(card, game.player);
     const rar = rarities[card.rarity];
     ctx.globalAlpha = locked ? 0.6 : 1;
     // 카드 바탕 + 등급 색 테두리(영웅은 더 굵게)
@@ -630,11 +659,10 @@ function drawLevelUp(ctx, game) {
     ctx.roundRect(b.x + 14, b.y + 18, 8, b.h - 36, 4);
     ctx.fill();
     // 글자
-    text(ctx, def.name, b.x + 44, b.y + 44, 30, TEXT, 'left');
-    text(ctx, `${rar.name} · ${def.kind}`, b.x + b.w - 24, b.y + 38, 16, rar.color, 'right');
-    text(ctx, cardText(card), b.x + 44, b.y + 92, 22, TEXT, 'left');
-    const have = game.player.upgradeLevels[card.id] || 0;
-    text(ctx, have > 0 ? `현재 Lv ${have} → Lv ${have + 1}` : '처음 얻는 강화', b.x + 44, b.y + 128, 15, TEXT_SOFT, 'left', 'normal');
+    text(ctx, info.name, b.x + 44, b.y + 44, 30, TEXT, 'left');
+    text(ctx, `${rar.name} · ${info.kind}`, b.x + b.w - 24, b.y + 38, 16, rar.color, 'right');
+    fitText(ctx, info.text, b.x + 44, b.y + 92, 20, TEXT, b.w - 70);
+    fitText(ctx, info.sub, b.x + 44, b.y + 128, 15, TEXT_SOFT, b.w - 70, 'left', 'normal');
     if (keys) text(ctx, `[${i + 1}]`, b.x + b.w - 24, b.y + b.h - 26, 18, TEXT_SOFT, 'right');
     ctx.globalAlpha = 1;
   });

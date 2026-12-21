@@ -57,16 +57,73 @@ export const CONFIG = {
     homeY: 830,
   },
 
-  // ---------------- 자동 공격 ----------------
-  weapon: {
-    fireInterval: 0.42, // 발사 간격(작을수록 빠름)
-    damage: 10, // 한 발 공격력
-    projectiles: 1, // 한 번에 쏘는 발사체 수
-    spreadAngle: 0.18, // 발사체가 여러 개일 때 사이 각도(라디안)
-    range: 420, // 이 거리 안의 적만 조준
-    bulletSpeed: 480,
-    bulletRadius: 6,
-    bulletLife: 1.2, // 발사체가 날아가는 최대 시간
+  // ---------------- 무기(자동 공격) ----------------
+  //  무기는 레벨 1~maxLevel. levels 배열의 i번째 값이 (i+1)레벨의 세기예요.
+  //  떡은 처음에 떡꼬치(Lv1)만 갖고 있고, 레벨업 카드로 새 무기를 얻거나 무기 레벨을 올려요.
+  //  공격력·공격 속도·사거리 강화 카드와 연사 아이템은 모든 무기에 적용돼요.
+  //  새 무기 추가: src/weapons/ 에 파일 하나(update/draw) + src/weapons/index.js 에 등록 + 여기에 항목.
+  weapons: {
+    maxLevel: 5,
+    startWeapons: ['skewer'], // 처음부터 가진 무기
+    guaranteeUntilLevel: 4, // 이 레벨까지는 레벨업 카드 첫 장을 꼭 무기 카드로(무기를 일찍 만나게)
+
+    // 떡꼬치: 가장 가까운 곰팡이를 향해 알갱이를 쏴요(기본 무기)
+    skewer: {
+      name: '떡꼬치',
+      desc: '가까운 곰팡이에게 알갱이 발사',
+      color: '#ffb4a2',
+      damage: [10, 12, 14, 17, 20],
+      interval: [0.42, 0.4, 0.38, 0.36, 0.33], // 발사 간격(작을수록 빠름)
+      projectiles: [1, 1, 1, 2, 2], // 한 번에 쏘는 수
+      spreadAngle: 0.18, // 여러 개일 때 사이 각도(라디안)
+      range: 420, // 이 거리 안의 적만 조준
+      bulletSpeed: 480,
+      bulletRadius: 6,
+      bulletLife: 1.2, // 날아가는 최대 시간
+    },
+
+    // 경단: 떡 주위를 빙글빙글 도는 경단이 닿는 곰팡이를 때려요(가까이 붙는 적에게 강함)
+    dango: {
+      name: '경단',
+      desc: '떡 주위를 도는 경단이 곰팡이를 때림',
+      color: '#ffb4c8',
+      orbs: [2, 2, 3, 3, 4], // 경단 수
+      damage: [9, 12, 13, 16, 18],
+      radius: 84, // 떡에서 경단까지 거리
+      spin: 3.2, // 도는 속도(초당 라디안)
+      orbRadius: 13, // 경단 크기
+      hitCooldown: 0.4, // 같은 곰팡이를 다시 때리기까지 시간
+    },
+
+    // 식혜 웅덩이: 곰팡이 위에 웅덩이를 던져요. 안에 있으면 느려지고 조금씩 아파요(무리에게 강함)
+    sikhye: {
+      name: '식혜 웅덩이',
+      desc: '웅덩이로 곰팡이를 느리게 + 피해',
+      color: '#e3b77f',
+      radius: [62, 70, 78, 86, 100], // 웅덩이 크기
+      duration: [3.5, 3.8, 4, 4.2, 4.5], // 머무는 시간
+      damage: [5, 6, 8, 9, 11], // 한 번 틱당 피해
+      cooldown: [5, 4.6, 4.2, 3.8, 3.2], // 던지는 간격
+      tick: 0.5, // 피해를 주는 간격
+      slow: 0.55, // 웅덩이 안 곰팡이 속도 배율
+      throwRange: 380, // 이 거리 안의 곰팡이에게 던짐
+      max: 6, // 동시에 있을 수 있는 웅덩이 수
+    },
+
+    // 송편 부메랑: 곰팡이 쪽으로 날아갔다가 돌아오며 길 위의 곰팡이를 모두 뚫어요(줄지어 선 적에게 강함)
+    songpyeon: {
+      name: '송편 부메랑',
+      desc: '날아갔다 돌아오며 모두 뚫음',
+      color: '#b5ead7',
+      count: [1, 1, 2, 2, 3], // 한 번에 던지는 수
+      damage: [18, 22, 24, 28, 32],
+      cooldown: [2.4, 2.2, 2.2, 2.0, 1.8],
+      distance: 300, // 날아가는 거리
+      speed: 540,
+      backSpeed: 620, // 돌아오는 속도
+      radius: 15, // 크기(판정)
+      hitCooldown: 0.5, // 같은 곰팡이를 다시 때리기까지 시간
+    },
   },
 
   // ---------------- 곰팡이 군단(적) ----------------
@@ -166,7 +223,7 @@ export const CONFIG = {
     radius: 15,
     maxOnMap: 4,
     edgeMargin: 50, // 화면 가장자리에서 떨어진 거리(아이템은 지금 보이는 화면 안에 나와요)
-    topMargin: 190, // 위쪽 정보(HUD) 영역은 피해서 등장
+    topMargin: 200, // 위쪽 정보(HUD) 영역은 피해서 등장
     bottomMargin: 120,
     // weight: 나올 확률 비율(클수록 자주), duration: 효과 시간(초)
     types: {
@@ -188,6 +245,7 @@ export const CONFIG = {
   //  새 강화 추가: 여기에 항목 → upgrades.js applyUpgrade 에 효과 한 줄.
   upgrades: {
     choices: 3, // 한 번에 보여주는 카드 수
+    weaponGain: [1, 1, 2], // 무기 카드: [일반, 희귀, 영웅] 일 때 올라가는 무기 레벨(영웅은 한 번에 2레벨)
     rarities: [
       { id: 'common', name: '일반', weight: 70, color: '#a4857a' },
       { id: 'rare', name: '희귀', weight: 25, color: '#5fa8e0' },
@@ -198,12 +256,12 @@ export const CONFIG = {
       ttokpi: { kind: '장비', name: '떡피', text: '최대 체력 +{v}', values: [14, 24, 40], maxLevel: 8 },
       gomul: { kind: '장비', name: '고물', text: '획득 범위 +{v}', values: [12, 20, 32], maxLevel: 6 },
       chamgireum: { kind: '장비', name: '참기름', text: '이동 속도 +{v}%', values: [6, 10, 16], maxLevel: 6 },
-      gomyeong: { kind: '장비', name: '고명', text: '공격력 +{v}%', values: [14, 24, 40], maxLevel: 8 },
+      gomyeong: { kind: '장비', name: '고명', text: '모든 무기 공격력 +{v}%', values: [14, 24, 40], maxLevel: 8 },
       // --- 능력 ---
-      atkspd: { kind: '능력', name: '재빠른 손', text: '공격 속도 +{v}%', values: [10, 16, 26], maxLevel: 8 },
-      shots: { kind: '능력', name: '여러 갈래', text: '발사체 +{v}', values: [0, 1, 2], maxLevel: 4 },
-      pierce: { kind: '능력', name: '꿰뚫는 알갱이', text: '관통 +{v}', values: [0, 1, 2], maxLevel: 4 },
-      range: { kind: '능력', name: '멀리 던지기', text: '사거리 +{v}%', values: [10, 18, 30], maxLevel: 5 },
+      atkspd: { kind: '능력', name: '재빠른 손', text: '모든 무기 공격 속도 +{v}%', values: [10, 16, 26], maxLevel: 8 },
+      shots: { kind: '능력', name: '여러 갈래', text: '떡꼬치 발사체 +{v}', values: [0, 1, 2], maxLevel: 4 },
+      pierce: { kind: '능력', name: '꿰뚫는 알갱이', text: '떡꼬치 관통 +{v}', values: [0, 1, 2], maxLevel: 4 },
+      range: { kind: '능력', name: '멀리 던지기', text: '모든 무기 사거리 +{v}%', values: [10, 18, 30], maxLevel: 5 },
       // --- 간식(반복해서 고를 수 있음) ---
       heal: { kind: '간식', name: '말랑 간식', text: '체력 {v}% 회복', values: [25, 40, 70], maxLevel: 99 },
     },

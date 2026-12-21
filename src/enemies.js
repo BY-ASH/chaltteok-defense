@@ -9,6 +9,7 @@ import { inView } from './camera.js';
 
 const TYPES = CONFIG.enemies;
 const TYPE_IDS = Object.keys(TYPES);
+const SIKHYE_SLOW = CONFIG.weapons.sikhye.slow;
 const { width: VW, height: VH } = CONFIG.view;
 
 // 가장 큰 적의 반지름(충돌 검사 범위 계산용)
@@ -21,6 +22,9 @@ export function makeEnemy() {
     x: 0, y: 0, vx: 0, vy: 0, r: 10,
     hp: 1, maxHp: 1, speed: 0, damage: 0,
     flash: 0, // 맞았을 때 하얗게 번쩍이는 시간
+    orbCD: 0, // 경단에 또 맞기까지 남은 시간
+    boomCD: 0, // 송편 부메랑에 또 맞기까지 남은 시간
+    slowT: 0, // 식혜 웅덩이 안에 있어서 느려지는 남은 시간
     phase: 0, // 말랑말랑 흔들림용
     entered: false, // 화면 안으로 한 번이라도 들어왔는지
   };
@@ -67,6 +71,9 @@ export function spawnEnemy(game, typeId) {
   e.maxHp = e.hp = t.hp * enemyHpMultiplier(runTime);
   e.damage = t.damage;
   e.flash = 0;
+  e.orbCD = 0;
+  e.boomCD = 0;
+  e.slowT = 0;
   e.phase = Math.random() * Math.PI * 2;
   e.entered = false;
 
@@ -105,12 +112,16 @@ export function updateEnemies(game, dt) {
     const e = list[i];
     if (!e.alive) continue;
     if (e.flash > 0) e.flash -= dt;
+    if (e.orbCD > 0) e.orbCD -= dt;
+    if (e.boomCD > 0) e.boomCD -= dt;
+    if (e.slowT > 0) e.slowT -= dt;
     if (frozen) continue;
+    const slow = e.slowT > 0 ? SIKHYE_SLOW : 1; // 식혜 웅덩이에 있으면 느리게
     e.phase += dt * 6;
 
     if (e.behavior === 'straight') {
-      e.x += e.vx * dt;
-      e.y += e.vy * dt;
+      e.x += e.vx * dt * slow;
+      e.y += e.vy * dt * slow;
       // 화면을 지나쳐 완전히 나가면 사라짐
       if (inView(game.cam, e.x, e.y)) e.entered = true;
       else if (e.entered && !inView(game.cam, e.x, e.y, 80)) e.alive = false;
@@ -140,8 +151,8 @@ export function updateEnemies(game, dt) {
           }
         }
       }
-      e.x += mx * dt;
-      e.y += my * dt;
+      e.x += mx * dt * slow;
+      e.y += my * dt * slow;
     }
     // 떡에게서 너무 멀어진 적은 정리(계속 쌓여서 느려지는 것 방지)
     const fx = e.x - p.x;
