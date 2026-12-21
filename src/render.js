@@ -77,6 +77,26 @@ function drawFloor(ctx, cam) {
   ctx.stroke();
 }
 
+// 터치·클릭으로 정한 이동 목표 표시(작은 물결 + 점). 도착하면 사라져요.
+function drawMoveTarget(ctx, game) {
+  const input = game.input;
+  const t = input?.mouseTarget;
+  if (!t || input.mouseDown) return;
+  const k = (game.time * 1.6) % 1;
+  ctx.strokeStyle = '#e8a594';
+  ctx.globalAlpha = 0.65 * (1 - k);
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(t.x, t.y, 10 + k * 18, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 0.7;
+  ctx.fillStyle = '#e8a594';
+  ctx.beginPath();
+  ctx.arc(t.x, t.y, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
 // 타이틀 등 카메라 없는 화면용 바닥
 function drawPlainFloor(ctx) {
   ctx.fillStyle = floorPattern(ctx);
@@ -449,7 +469,7 @@ export function drawTitle(ctx, game) {
   button(ctx, L.start, touch ? '시작하기' : 'Enter  시작');
 
   const help = touch
-    ? ['이동: 아래쪽 화면을 누른 채 끌기', '공격: 자동  ·  떡 고르기: ◀ ▶', '일시정지: 오른쪽 위 Ⅱ 버튼']
+    ? ['이동: 아래쪽을 누른 채 끌기(조이스틱) 또는 가고 싶은 곳을 톡', '공격: 자동  ·  떡 고르기: ◀ ▶', '일시정지: 오른쪽 위 Ⅱ 버튼']
     : ['이동: 방향키 / WASD / 마우스 클릭·드래그', '공격: 자동  ·  떡 고르기: ← →', '일시정지: P'];
   help.forEach((line, i) => text(ctx, line, W / 2, 790 + i * 26, 15, TEXT_SOFT, 'center', 'normal'));
   if (game.best > 0) text(ctx, `최고 기록: 레벨 ${game.best}`, W / 2, 900, 17, '#e8a594');
@@ -461,6 +481,7 @@ export function drawGame(ctx, game) {
   ctx.save();
   ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
   drawFloor(ctx, cam);
+  drawMoveTarget(ctx, game);
   drawItems(ctx, game);
   drawEnemies(ctx, game);
   drawPlayer(ctx, game);

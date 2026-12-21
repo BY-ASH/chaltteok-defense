@@ -47,9 +47,16 @@ export function updatePlayer(game, dt, input) {
     mx = key.x;
     my = key.y;
   } else if (stick.x !== 0 || stick.y !== 0) {
+    // 조이스틱을 쓰는 동안은 '톡 터치' 목표를 지워요
+    input.clearMouseTarget();
     mx = stick.x;
     my = stick.y;
-  } else if (input.mouseDown || input.mouseTarget) {
+  } else if (input.mouseDown || input.mouseTarget || input.tapScreen) {
+    // 모바일 '톡 터치': 그 자리를 맵 좌표로 바꿔서 목표로 삼아요(손가락을 떼도 도착할 때까지 이동)
+    if (input.tapScreen && !input.mouseDown) {
+      input.mouseTarget = { x: input.tapScreen.x + game.cam.x, y: input.tapScreen.y + game.cam.y };
+      input.tapScreen = null;
+    }
     // 마우스는 화면 좌표 → 맵 좌표로 바꿔서 목표로 삼아요.
     // 누르고 있는 동안은 카메라가 움직여도 커서 쪽을 계속 따라가게 매 프레임 다시 계산
     if (input.mouseDown) {

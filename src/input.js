@@ -17,6 +17,8 @@ export class Input {
     this.mouseDown = false;
     this.mouseTarget = null; // {x, y} 마우스로 지정한 이동 목표(맵 좌표, player.js 가 채움)
     this.mouseScreen = { x: 0, y: 0 }; // 마우스 위치(화면 좌표)
+    this.tapScreen = null; // 이번 프레임에 '톡' 터치한 자리(화면 좌표) → 그곳으로 이동
+    this.touchStarts = new Map(); // 손가락별 시작 정보(톡 터치인지 끌기인지 구분용)
     this.clicks = []; // 이번 프레임의 클릭·탭 위치(버튼용)
     this.blurred = false; // 창이 포커스를 잃었는지
 
@@ -35,6 +37,7 @@ export class Input {
       this.down.clear();
       this.mouseDown = false;
       this.stick.active = false;
+      this.touchStarts.clear();
       this.blurred = true;
     };
     window.addEventListener('blur', lostFocus);
@@ -55,23 +58,41 @@ export class Input {
         this.usingTouch = false;
         this.mouseDown = true;
         this.mouseScreen = p;
-      } else if (!this.stick.active && p.y >= CONFIG.view.height * CONFIG.touch.zoneTop) {
+      } else {
         this.usingTouch = true;
-        Object.assign(this.stick, { active: true, id: e.pointerId, ax: p.x, ay: p.y, x: p.x, y: p.y });
+        this.touchStarts.set(e.pointerId, { x: p.x, y: p.y, t: performance.now(), moved: false });
+        if (!this.stick.active && p.y >= CONFIG.view.height * CONFIG.touch.zoneTop) {
+          Object.assign(this.stick, { active: true, id: e.pointerId, ax: p.x, ay: p.y, x: p.x, y: p.y });
+        }
       }
     });
     canvas.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'mouse') {
         if (this.mouseDown) this.mouseScreen = this.toView(e);
-      } else if (this.stick.active && e.pointerId === this.stick.id) {
+      } else {
         const p = this.toView(e);
-        this.stick.x = p.x;
-        this.stick.y = p.y;
+        const st = this.touchStarts.get(e.pointerId);
+        // 조금이라도 크게 움직이면 '톡 터치'가 아니라 '끌기'로 봐요
+        if (st && Math.hypot(p.x - st.x, p.y - st.y) > CONFIG.touch.tapMaxMove) st.moved = true;
+        if (this.stick.active && e.pointerId === this.stick.id) {
+          this.stick.x = p.x;
+          this.stick.y = p.y;
+        }
       }
     });
     const release = (e) => {
-      if (e.pointerType === 'mouse') this.mouseDown = false;
-      else if (e.pointerId === this.stick.id) this.stick.active = false;
+      if (e.pointerType === 'mouse') {
+        this.mouseDown = false;
+        return;
+      }
+      // 짧고 움직임이 거의 없는 터치 = '톡' → 그 자리로 이동 목표
+      const st = this.touchStarts.get(e.pointerId);
+      this.touchStarts.delete(e.pointerId);
+      if (e.type === 'pointerup' && st && !st.moved
+        && performance.now() - st.t <= CONFIG.touch.tapMaxTime) {
+        this.tapScreen = { x: st.x, y: st.y };
+      }
+      if (e.pointerId === this.stick.id) this.stick.active = false;
     };
     canvas.addEventListener('pointerup', release);
     canvas.addEventListener('pointercancel', release);
@@ -125,6 +146,8 @@ export class Input {
   cancelPointer() {
     this.mouseDown = false;
     this.mouseTarget = null;
+    this.tapScreen = null;
+    this.touchStarts.clear(); // 버튼을 누른 손가락은 이동 목표로 쓰지 않음
     this.stick.active = false;
   }
 
@@ -135,6 +158,7 @@ export class Input {
   // 프레임 끝에 호출: '이번 프레임' 입력 비우기
   endFrame() {
     this.pressed.clear();
+    this.tapScreen = null;
     this.clicks.length = 0;
     this.blurred = false;
   }
