@@ -4,7 +4,8 @@ import { SKINS } from './skins/index.js';
 import { formatTime } from './level.js';
 import { cardInfo, upgradeName } from './upgrades.js';
 import { drawWeaponsUnder, drawWeaponsOver } from './weapons/index.js';
-import { barrierMax } from './player.js';
+import { barrierMax, bodyScale } from './player.js';
+import { drawSkillsOver, drawSkillIcon } from './skills/index.js';
 import { drawEnemy } from './enemyArt.js';
 import { inView } from './camera.js';
 
@@ -27,6 +28,11 @@ export const TITLE_LAYOUT = {
 // 플레이 중 일시정지 버튼(오른쪽 위)
 export const HUD_LAYOUT = {
   pause: { x: W - 44, y: 46, r: 28 },
+};
+
+// 특수 스킬 버튼(오른쪽 아래, 엄지로 누르기 쉽게 지름 88px). 위로 쌓아요
+export const SKILL_LAYOUT = {
+  slots: [0, 1, 2].map((i) => ({ x: W - 62, y: H - 84 - i * 104, r: 44 })),
 };
 
 export const PAUSE_LAYOUT = {
@@ -169,7 +175,16 @@ function drawPlayer(ctx, game) {
   // 무적 시간에는 깜빡깜빡
   const flicker = p.invincibleTimer > 0 && Math.floor(p.invincibleTimer * 16) % 2 === 0;
   ctx.globalAlpha = flicker ? 0.45 : 1;
-  skin.draw(ctx, p.x, p.y, p.r, {
+  const big = bodyScale(p);
+  if (big > 1) { // 거대 떡: 금빛 기운
+    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = CONFIG.skills.giant.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r * big * 1.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = flicker ? 0.45 : 1;
+  }
+  skin.draw(ctx, p.x, p.y, p.r * big, {
     squash,
     lookX: p.lookX,
     hurt: p.hurtTimer > 0,
@@ -571,6 +586,7 @@ export function drawGame(ctx, game) {
   drawPlayer(ctx, game);
   drawBullets(ctx, game);
   drawWeaponsOver(ctx, game); // 경단, 송편 부메랑
+  drawSkillsOver(ctx, game); // 꽃잎 회오리
   drawEffects(ctx, game);
   ctx.restore();
 
@@ -586,6 +602,7 @@ export function drawGame(ctx, game) {
 
   // 3) UI(화면 좌표 그대로)
   drawHud(ctx, game);
+  drawSkillButtons(ctx, game);
   if (game.state === 'play') drawStick(ctx, game);
 
   const touch = game.input?.usingTouch;
@@ -632,8 +649,9 @@ function drawUpgradeSummary(ctx, game, offset = 0) {
 // 레벨업 화면: 강화 카드 3장
 function drawLevelUp(ctx, game) {
   veil(ctx, 0.72);
-  text(ctx, `레벨 ${game.level}!`, W / 2, 150, 52, '#ff8fab');
-  text(ctx, '강화 카드를 하나 골라 주세요', W / 2, 205, 18, TEXT_SOFT, 'center', 'normal');
+  const skillTime = game.choices[0]?.special;
+  text(ctx, `레벨 ${game.resolvingLevel}!`, W / 2, 150, 52, '#ff8fab');
+  text(ctx, skillTime ? '★ 특수 스킬을 하나 골라 주세요 ★' : '강화 카드를 하나 골라 주세요', W / 2, 205, 18, skillTime ? '#e0a020' : TEXT_SOFT, 'center', skillTime ? 'bold' : 'normal');
   if (game.pendingLevelUps > 1) {
     text(ctx, `이어서 레벨업 ${game.pendingLevelUps - 1}번 더!`, W / 2, 235, 14, '#e8a594');
   }
@@ -643,7 +661,7 @@ function drawLevelUp(ctx, game) {
   game.choices.forEach((card, i) => {
     const b = LEVELUP_LAYOUT.cards[i];
     const info = cardInfo(card, game.player);
-    const rar = rarities[card.rarity];
+    const rar = card.special ? CONFIG.upgrades.special : rarities[card.rarity];
     ctx.globalAlpha = locked ? 0.6 : 1;
     // 카드 바탕 + 등급 색 테두리(영웅은 더 굵게)
     ctx.fillStyle = 'rgba(255,255,255,0.95)';
@@ -651,7 +669,7 @@ function drawLevelUp(ctx, game) {
     ctx.roundRect(b.x, b.y, b.w, b.h, 26);
     ctx.fill();
     ctx.strokeStyle = rar.color;
-    ctx.lineWidth = 3 + card.rarity * 2;
+    ctx.lineWidth = card.special ? 7 : 3 + card.rarity * 2;
     ctx.stroke();
     // 왼쪽 등급 색 띠
     ctx.fillStyle = rar.color;
@@ -666,6 +684,52 @@ function drawLevelUp(ctx, game) {
     if (keys) text(ctx, `[${i + 1}]`, b.x + b.w - 24, b.y + b.h - 26, 18, TEXT_SOFT, 'right');
     ctx.globalAlpha = 1;
   });
+}
+
+// 특수 스킬 버튼: 준비되면 반짝, 쿨타임 중엔 어둡게 + 남은 초, 발동 중엔 링으로 남은 시간
+function drawSkillButtons(ctx, game) {
+  const list = game.player.skills;
+  const keyHint = !game.input?.usingTouch;
+  for (let i = 0; i < list.length; i++) {
+    const sk = list[i];
+    const b = SKILL_LAYOUT.slots[i];
+    const C = CONFIG.skills[sk.id];
+    const ready = sk.cd <= 0 && sk.active <= 0;
+    // 바탕
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fill();
+    // 아이콘
+    ctx.globalAlpha = ready || sk.active > 0 ? 1 : 0.45;
+    drawSkillIcon(ctx, sk.id, b.x, b.y - 2, b.r * 0.8);
+    ctx.globalAlpha = 1;
+    // 테두리: 준비되면 색 + 깜빡, 발동 중엔 남은 시간만큼 채움
+    ctx.lineWidth = 6;
+    if (sk.active > 0) {
+      ctx.strokeStyle = C.color;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r - 3, -Math.PI / 2, -Math.PI / 2 + (sk.active / C.duration) * Math.PI * 2);
+      ctx.stroke();
+    } else if (ready) {
+      ctx.strokeStyle = C.color;
+      ctx.globalAlpha = 0.65 + 0.35 * Math.sin(game.time * 6);
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r - 3, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else {
+      // 쿨타임: 어두운 부채꼴이 줄어듦 + 남은 초
+      ctx.fillStyle = 'rgba(107, 79, 69, 0.38)';
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + (sk.cd / C.cooldown) * Math.PI * 2);
+      ctx.closePath();
+      ctx.fill();
+      text(ctx, `${Math.ceil(sk.cd)}`, b.x, b.y, 26, '#ffffff');
+    }
+    if (keyHint) text(ctx, `[${i + 1}]`, b.x, b.y + b.r + 12, 13, TEXT_SOFT);
+  }
 }
 
 // 터치 조이스틱(화면 좌표): 누른 자리에 받침, 손가락 쪽으로 손잡이.

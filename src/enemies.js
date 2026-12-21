@@ -18,13 +18,14 @@ export const MAX_ENEMY_RADIUS = Math.max(...TYPE_IDS.map((id) => TYPES[id].radiu
 // 풀에서 쓸 빈 적 객체
 export function makeEnemy() {
   return {
-    alive: false, type: 'spore', behavior: 'chase',
+    alive: false, type: 'spore', behavior: 'chase', boss: false,
     x: 0, y: 0, vx: 0, vy: 0, r: 10,
     hp: 1, maxHp: 1, speed: 0, damage: 0,
     flash: 0, // 맞았을 때 하얗게 번쩍이는 시간
     orbCD: 0, // 경단에 또 맞기까지 남은 시간
     boomCD: 0, // 송편 부메랑에 또 맞기까지 남은 시간
     slowT: 0, // 식혜 웅덩이 안에 있어서 느려지는 남은 시간
+    skillCD: 0, // 스킬(거대 떡)에 또 맞기까지 남은 시간
     phase: 0, // 말랑말랑 흔들림용
     entered: false, // 화면 안으로 한 번이라도 들어왔는지
   };
@@ -65,6 +66,7 @@ export function spawnEnemy(game, typeId) {
 
   const runTime = game.runTime;
   e.type = typeId;
+  e.boss = false;
   e.behavior = t.behavior;
   e.r = t.radius;
   e.speed = t.speed * enemySpeedMultiplier(runTime);
@@ -74,6 +76,7 @@ export function spawnEnemy(game, typeId) {
   e.orbCD = 0;
   e.boomCD = 0;
   e.slowT = 0;
+  e.skillCD = 0;
   e.phase = Math.random() * Math.PI * 2;
   e.entered = false;
 
@@ -115,6 +118,7 @@ export function updateEnemies(game, dt) {
     if (e.orbCD > 0) e.orbCD -= dt;
     if (e.boomCD > 0) e.boomCD -= dt;
     if (e.slowT > 0) e.slowT -= dt;
+    if (e.skillCD > 0) e.skillCD -= dt;
     if (frozen) continue;
     const slow = e.slowT > 0 ? SIKHYE_SLOW : 1; // 식혜 웅덩이에 있으면 느리게
     e.phase += dt * 6;

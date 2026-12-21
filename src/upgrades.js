@@ -5,13 +5,30 @@ import { CONFIG } from './config.js';
 import { healPlayer } from './player.js';
 import { addText } from './effects.js';
 import { WEAPON_IDS, MAX_WEAPON_LEVEL, giveWeapon, describeWeapon } from './weapons/index.js';
+import { SKILL_IDS, giveSkill, describeSkill } from './skills/index.js';
 
 const U = CONFIG.upgrades;
 const STAT_IDS = Object.keys(U.list);
 const WEAPON_PREFIX = 'weapon:';
+const SKILL_PREFIX = 'skill:';
 
 export function isWeaponCard(id) {
   return id.startsWith(WEAPON_PREFIX);
+}
+
+export function isSkillCard(id) {
+  return id.startsWith(SKILL_PREFIX);
+}
+
+// 스킬 카드 뽑기: 아직 없는 스킬 중에서(특수 카드라 등급 대신 '특수' 표시)
+export function rollSkillChoices(player, out) {
+  out.length = 0;
+  for (const id of SKILL_IDS) {
+    if (!player.skills.some((s) => s.id === id)) {
+      out.push({ id: SKILL_PREFIX + id, rarity: 2, value: 1, special: true });
+    }
+  }
+  return out;
 }
 
 // 등급 뽑기(일반 70 / 희귀 25 / 영웅 5 — config 의 weight 비율)
@@ -78,11 +95,22 @@ export function cardText(card) {
 
 // 강화 이름("떡피", "경단")
 export function upgradeName(id) {
+  if (isSkillCard(id)) return CONFIG.skills[id.slice(SKILL_PREFIX.length)].name;
   return isWeaponCard(id) ? CONFIG.weapons[id.slice(WEAPON_PREFIX.length)].name : U.list[id].name;
 }
 
 // 카드에 그릴 내용: { name, kind, text(큰 글자), sub(작은 글자) }
 export function cardInfo(card, player) {
+  if (isSkillCard(card.id)) {
+    const sid = card.id.slice(SKILL_PREFIX.length);
+    const keyNo = SKILL_IDS.length ? player.skills.length + 1 : 1;
+    return {
+      name: CONFIG.skills[sid].name,
+      kind: '스킬',
+      text: CONFIG.skills[sid].desc,
+      sub: `${describeSkill(sid)} · 단축키 ${keyNo}`,
+    };
+  }
   if (isWeaponCard(card.id)) {
     const wid = card.id.slice(WEAPON_PREFIX.length);
     const W = CONFIG.weapons[wid];
@@ -112,6 +140,11 @@ export function cardInfo(card, player) {
 export function applyUpgrade(game, card) {
   const p = game.player;
   const v = card.value;
+  if (isSkillCard(card.id)) {
+    giveSkill(p, card.id.slice(SKILL_PREFIX.length));
+    p.upgradeLevels[card.id] = 1;
+    return;
+  }
   if (isWeaponCard(card.id)) {
     const wid = card.id.slice(WEAPON_PREFIX.length);
     p.upgradeLevels[card.id] = giveWeapon(p, wid, v).level;

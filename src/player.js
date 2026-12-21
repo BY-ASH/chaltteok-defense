@@ -1,7 +1,7 @@
 // 플레이어(떡): 이동, 체력, 피격, 버프 시간
 import { CONFIG } from './config.js';
 import { circlesOverlap } from './collision.js';
-import { MAX_ENEMY_RADIUS } from './enemies.js';
+import { MAX_ENEMY_RADIUS, damageEnemy } from './enemies.js';
 import { giveStartWeapons } from './weapons/index.js';
 
 const PCFG = CONFIG.player;
@@ -33,6 +33,9 @@ export function createPlayer() {
     lookX: 0, // 바라보는 방향(-1 ~ 1)
     moving: false,
     walkPhase: 0,
+    skills: [], // 가진 특수 스킬(칸 순서대로)
+    hasteTimer: 0, // 시간 멈춤 동안 공격이 빨라지는 남은 시간
+    giantTimer: 0, // 거대 떡 남은 시간
     weapons: {}, // 가진 무기(이름으로 찾기)
     weaponList: [], // 가진 무기(순서대로 돌리기)
   };
@@ -62,7 +65,13 @@ export function healPlayer(p, amount) {
 
 export function currentSpeed(p) {
   const mult = p.speedTimer > 0 ? CONFIG.items.types.speed.multiplier : 1;
-  return p.speed * mult;
+  const giant = p.giantTimer > 0 ? CONFIG.skills.giant.speedMul : 1;
+  return p.speed * mult * giant;
+}
+
+// 지금 떡을 그리는 크기 배율(거대 떡 스킬 중에는 커져요)
+export function bodyScale(p) {
+  return p.giantTimer > 0 ? CONFIG.skills.giant.scale : 1;
 }
 
 export function updatePlayer(game, dt, input) {
@@ -135,6 +144,12 @@ export function updatePlayer(game, dt, input) {
   p.rapidTimer = Math.max(0, p.rapidTimer - dt);
   p.multiTimer = Math.max(0, p.multiTimer - dt);
   p.hurtTimer = Math.max(0, p.hurtTimer - dt);
+  p.hasteTimer = Math.max(0, p.hasteTimer - dt);
+  if (p.giantTimer > 0) {
+    p.giantTimer -= dt;
+    // 작아지는 순간에 곰팡이 한가운데일 수 있으니 잠깐 무적
+    if (p.giantTimer <= 0) p.invincibleTimer = Math.max(p.invincibleTimer, 0.8);
+  }
 }
 
 const nearby = [];
@@ -142,6 +157,10 @@ const nearby = [];
 // 곰팡이와 부딪혔는지 검사. 맞으면 체력 감소 + 잠깐 무적
 export function checkPlayerHits(game) {
   const p = game.player;
+  if (p.giantTimer > 0) {
+    slam(game);
+    return; // 거대 떡 동안은 피해 없음
+  }
   if (p.invincibleTimer > 0 || p.shieldTimer > 0) return;
   game.grid.query(p.x, p.y, p.r + MAX_ENEMY_RADIUS, nearby);
   for (let i = 0; i < nearby.length; i++) {
@@ -157,6 +176,23 @@ export function checkPlayerHits(game) {
       p.invincibleTimer = PCFG.invincibleTime;
       p.hurtTimer = 0.4;
       return;
+    }
+  }
+}
+
+// 거대 떡: 부딪힌 곰팡이를 짓눌러요(같은 곰팡이는 slamCooldown 마다)
+const slamNear = [];
+function slam(game) {
+  const p = game.player;
+  const C = CONFIG.skills.giant;
+  const R = p.r * C.scale;
+  const dmg = C.slamDamage * p.damageMul;
+  game.grid.query(p.x, p.y, R + MAX_ENEMY_RADIUS, slamNear);
+  for (let i = 0; i < slamNear.length; i++) {
+    const e = slamNear[i];
+    if (e.alive && e.skillCD <= 0 && circlesOverlap(p.x, p.y, R, e.x, e.y, e.r * 0.9)) {
+      damageEnemy(game, e, dmg);
+      e.skillCD = C.slamCooldown;
     }
   }
 }

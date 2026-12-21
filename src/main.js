@@ -13,9 +13,10 @@ import { makeBullet, updateWeapons, updateBullets } from './weapons/index.js';
 import { updateItems } from './items.js';
 import { updateEffects, addText } from './effects.js';
 import { createGemPool, updateGems, xpNeeded, levelUpEffects } from './xp.js';
-import { rollChoices, applyUpgrade } from './upgrades.js';
+import { rollChoices, rollSkillChoices, applyUpgrade } from './upgrades.js';
+import { updateSkills, useSkill } from './skills/index.js';
 import {
-  drawGame, drawTitle, TITLE_LAYOUT, HUD_LAYOUT, PAUSE_LAYOUT, GAMEOVER_LAYOUT, LEVELUP_LAYOUT,
+  drawGame, drawTitle, TITLE_LAYOUT, HUD_LAYOUT, PAUSE_LAYOUT, GAMEOVER_LAYOUT, LEVELUP_LAYOUT, SKILL_LAYOUT,
 } from './render.js';
 import { SKINS, skinIndexById } from './skins/index.js';
 import {
@@ -67,6 +68,7 @@ const game = {
   xpNeed: xpNeeded(1),
   pendingLevelUps: 0, // 아직 카드를 고르지 않은 레벨업 수
   choices: [], // 지금 보여주는 강화 카드
+  resolvingLevel: 1, // 지금 카드를 고르는 중인 레벨
   levelupTimer: 0, // 카드가 뜬 직후 선택을 막는 시간
   kills: 0,
   player: createPlayer(),
@@ -181,6 +183,20 @@ function pauseButtonTapped() {
   return false;
 }
 
+const SKILL_KEYS = [['Digit1', 'Numpad1', 'Space'], ['Digit2', 'Numpad2'], ['Digit3', 'Numpad3']];
+
+function handleSkillInput() {
+  const n = game.player.skills.length;
+  for (let i = 0; i < n; i++) {
+    if (input.wasPressed(...SKILL_KEYS[i])) useSkill(game, i);
+  }
+  for (const c of input.clicks) {
+    for (let i = 0; i < n; i++) {
+      if (hitCircle(c, SKILL_LAYOUT.slots[i])) useSkill(game, i);
+    }
+  }
+}
+
 function updatePlay(dt) {
   if (input.wasPressed('KeyP') || input.blurred || pauseButtonTapped()) {
     game.state = 'paused';
@@ -191,6 +207,8 @@ function updatePlay(dt) {
     for (let i = 0; i < 100; i++) spawnEnemy(game, i % 3 === 0 ? 'spore' : 'blob');
   }
 
+  // 특수 스킬: 1·2·3 키(스페이스 = 첫 스킬) 또는 화면 버튼
+  handleSkillInput();
   game.runTime += dt;
   updatePlayer(game, dt, input);
   updateCamera(game.cam, game.player, dt);
@@ -208,6 +226,7 @@ function updatePlay(dt) {
   game.enemies.sweep();
   game.bullets.sweep();
   updateGems(game, dt);
+  updateSkills(game, dt);
 
   game.freezeTimer = Math.max(0, game.freezeTimer - dt);
   game.slowTimer = Math.max(0, game.slowTimer - dt);
@@ -223,10 +242,24 @@ function updatePlay(dt) {
 }
 
 // ---------------- 레벨업 카드 ----------------
+// 이번에 고르는 레벨에 맞는 카드 뽑기(스킬 해금 레벨이면 스킬 카드, 아니면 일반 카드)
+function rollForLevel() {
+  const lv = game.level - game.pendingLevelUps + 1;
+  game.resolvingLevel = lv;
+  const p = game.player;
+  if (CONFIG.skills.unlockLevels.includes(lv) && p.skills.length < CONFIG.skills.maxSlots) {
+    rollSkillChoices(p, game.choices);
+  }
+  if (game.choices.length === 0) {
+    rollChoices(p, game.choices, lv <= CONFIG.weapons.guaranteeUntilLevel);
+  }
+}
+
 function openLevelUp() {
   levelUpEffects(game);
   recordProgress();
-  rollChoices(game.player, game.choices, game.level <= CONFIG.weapons.guaranteeUntilLevel);
+  game.choices.length = 0;
+  rollForLevel();
   game.levelupTimer = CONFIG.xp.levelUpLockout;
   input.cancelPointer(); // 손가락을 떼지 않은 채로 카드가 눌리는 것 방지
   game.state = 'levelup';
@@ -239,7 +272,8 @@ function chooseCard(index) {
   game.pendingLevelUps--;
   input.cancelPointer();
   if (game.pendingLevelUps > 0) {
-    rollChoices(game.player, game.choices, game.level <= CONFIG.weapons.guaranteeUntilLevel);
+    game.choices.length = 0;
+    rollForLevel();
     game.levelupTimer = CONFIG.xp.levelUpLockout;
   } else {
     game.choices.length = 0;
@@ -298,6 +332,15 @@ function updateGameOver() {
   }
 }
 
+// 버튼 자리를 입력에 알려줘서, 버튼을 누른 손가락이 이동으로 쓰이지 않게 해요(플레이 중에만)
+function updateBlockZones() {
+  const zones = input.blockZones;
+  zones.length = 0;
+  if (game.state !== 'play') return;
+  zones.push(HUD_LAYOUT.pause);
+  for (let i = 0; i < game.player.skills.length; i++) zones.push(SKILL_LAYOUT.slots[i]);
+}
+
 // ---------------- 게임 루프 ----------------
 let last = performance.now();
 let fpsTime = 0;
@@ -318,6 +361,7 @@ function frame(now) {
     fpsFrames = 0;
   }
 
+  updateBlockZones();
   switch (game.state) {
     case 'title': updateTitle(); break;
     case 'play': updatePlay(dt); break;

@@ -17,6 +17,7 @@ export class Input {
     this.mouseDown = false;
     this.mouseTarget = null; // {x, y} 마우스로 지정한 이동 목표(맵 좌표, player.js 가 채움)
     this.mouseScreen = { x: 0, y: 0 }; // 마우스 위치(화면 좌표)
+    this.blockZones = []; // 버튼 자리(원): 여기를 누르면 이동·조이스틱이 아니라 버튼으로만 써요 [{x,y,r}]
     this.tapScreen = null; // 이번 프레임에 '톡' 터치한 자리(화면 좌표) → 그곳으로 이동
     this.touchStarts = new Map(); // 손가락별 시작 정보(톡 터치인지 끌기인지 구분용)
     this.clicks = []; // 이번 프레임의 클릭·탭 위치(버튼용)
@@ -53,6 +54,10 @@ export class Input {
         canvas.setPointerCapture(e.pointerId); // 손가락이 캔버스 밖으로 나가도 계속 추적
       } catch {
         /* 일부 브라우저에서 실패해도 조작에는 문제없어요 */
+      }
+      if (this.inBlockZone(p)) {
+        if (e.pointerType !== 'mouse') this.usingTouch = true;
+        return; // 버튼을 누른 손가락·클릭은 이동에 쓰지 않아요(다른 손가락의 조이스틱은 그대로)
       }
       if (e.pointerType === 'mouse') {
         this.usingTouch = false;
@@ -97,6 +102,14 @@ export class Input {
     canvas.addEventListener('pointerup', release);
     canvas.addEventListener('pointercancel', release);
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  inBlockZone(p) {
+    for (let i = 0; i < this.blockZones.length; i++) {
+      const z = this.blockZones[i];
+      if (Math.hypot(p.x - z.x, p.y - z.y) <= z.r + 6) return true;
+    }
+    return false;
   }
 
   // 브라우저 좌표 → 게임 화면 좌표(캔버스가 늘어나 보여도 정확하게)

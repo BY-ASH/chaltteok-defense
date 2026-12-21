@@ -223,7 +223,7 @@ export const CONFIG = {
     radius: 15,
     maxOnMap: 4,
     edgeMargin: 50, // 화면 가장자리에서 떨어진 거리(아이템은 지금 보이는 화면 안에 나와요)
-    topMargin: 200, // 위쪽 정보(HUD) 영역은 피해서 등장
+    topMargin: 240, // 위쪽 정보(HUD)·보스 체력바 영역은 피해서 등장
     bottomMargin: 120,
     // weight: 나올 확률 비율(클수록 자주), duration: 효과 시간(초)
     types: {
@@ -238,6 +238,53 @@ export const CONFIG = {
     },
   },
 
+  // ---------------- 특수 스킬(단축키·버튼, 쿨타임) ----------------
+  //  unlockLevels 의 레벨에 도달하면 레벨업 카드가 '스킬 3장 중 1장'으로 바뀌어요(이미 가진 스킬은 빠짐).
+  //  PC: 1·2·3 키(스페이스 = 첫 스킬) / 모바일: 화면 오른쪽 아래 둥근 버튼.
+  //  새 스킬 추가: src/skills/ 에 파일 하나 + src/skills/index.js 에 등록 + 여기에 항목.
+  skills: {
+    maxSlots: 3,
+    unlockLevels: [5, 10, 15],
+    firstCooldown: 4, // 스킬을 얻은 뒤 처음 쓸 수 있을 때까지 시간
+
+    // 꽃잎 회오리: 떡 주위에 꽃잎이 휘몰아쳐 곰팡이를 밀어내고 계속 때려요(위기 탈출용)
+    petals: {
+      name: '꽃잎 회오리',
+      desc: '꽃잎이 휘몰아쳐 곰팡이를 밀어내며 때려요',
+      color: '#ffb4c8',
+      cooldown: 20,
+      duration: 4.5,
+      radius: 150, // 회오리 크기
+      damage: 14, // 한 번 틱당 피해
+      tick: 0.3,
+      push: 260, // 곰팡이를 밀어내는 속도
+      petals: 8, // 꽃잎 수
+    },
+
+    // 시간 멈춤: 곰팡이가 모두 얼어붙고, 그동안 떡은 더 빠르게 공격해요
+    timestop: {
+      name: '시간 멈춤',
+      desc: '곰팡이가 얼어붙고 떡은 더 빨리 공격해요',
+      color: '#a8dcf0',
+      cooldown: 32,
+      duration: 4,
+      haste: 1.6, // 멈춘 동안 공격 속도 배율
+    },
+
+    // 거대 떡: 크게 부풀어 올라 부딪힌 곰팡이를 짓누르고, 그동안은 피해를 받지 않아요
+    giant: {
+      name: '거대 떡',
+      desc: '크게 부풀어 부딪힌 곰팡이를 짓눌러요(피해 없음)',
+      color: '#ffe08a',
+      cooldown: 36,
+      duration: 6,
+      scale: 1.7, // 커지는 배율
+      speedMul: 1.15,
+      slamDamage: 26, // 부딪힐 때 피해
+      slamCooldown: 0.35, // 같은 곰팡이를 다시 짓누르기까지 시간
+    },
+  },
+
   // ---------------- 레벨업 강화 카드 ----------------
   //  레벨업할 때 카드 3장 중 1장을 골라요. 등급 확률은 rarities 의 weight 비율.
   //  각 강화의 values 는 [일반, 희귀, 영웅] 일 때의 세기이고, 0이면 그 등급에서는 나오지 않아요.
@@ -245,6 +292,7 @@ export const CONFIG = {
   //  새 강화 추가: 여기에 항목 → upgrades.js applyUpgrade 에 효과 한 줄.
   upgrades: {
     choices: 3, // 한 번에 보여주는 카드 수
+    special: { name: '특수', color: '#e0a020' }, // 스킬 카드 표시
     weaponGain: [1, 1, 2], // 무기 카드: [일반, 희귀, 영웅] 일 때 올라가는 무기 레벨(영웅은 한 번에 2레벨)
     rarities: [
       { id: 'common', name: '일반', weight: 70, color: '#a4857a' },

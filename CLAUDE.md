@@ -29,6 +29,7 @@ python -m http.server 8000
 | 시작 / 재시작 | Enter |
 | 일시정지 | P 또는 오른쪽 위 Ⅱ 버튼 (창·앱을 벗어나도 자동 일시정지) |
 | 강화 카드 고르기 | 카드 터치·클릭 또는 1 / 2 / 3 키 |
+| 특수 스킬 | 1 / 2 / 3 키(스페이스 = 첫 스킬) 또는 화면 오른쪽 아래 둥근 버튼 |
 | 타이틀로 | 일시정지·게임오버 화면에서 Esc |
 | 성능 시험 | F2 = 곰팡이 100마리 소환 (`config.debug.stressKey`) |
 
@@ -42,6 +43,7 @@ src/
   camera.js             카메라(떡 따라가기), 화면에 보이는지 검사(inView)
   input.js              키보드·마우스·터치 입력(좌표는 모두 화면 좌표)
   player.js             떡 이동, 체력, 피격, 버프 시간
+  skills/               특수 스킬(index.js 등록, petals 꽃잎 회오리 / timestop 시간 멈춤 / giant 거대 떡)
   weapons/              무기들(index.js 등록·공통 처리, skewer 떡꼬치 / dango 경단 / sikhye 식혜 웅덩이 / songpyeon 송편 부메랑, common.js 도우미)
   enemies.js            곰팡이 등장·이동·피해
   items.js              아이템 등장·소멸·효과
@@ -69,6 +71,7 @@ src/
 | 화면 기준 크기(540×960), 최대 픽셀 배율 | `view` |
 | 맵 크기·색, 카메라 따라가는 빠르기 | `map`, `camera` |
 | 떡 이동 속도, 최대 체력, 무적 시간 | `player` |
+| 특수 스킬 해금 레벨·쿨타임·지속 시간·세기 | `skills` |
 | 무기별 공격력·속도·개수·크기·쿨타임(레벨 1~5 표) | `weapons.*` |
 | 무기 카드 등급별 레벨 상승량 | `upgrades.weaponGain` |
 | 곰팡이 종류별 속도·체력·피해·등장 시간(startTime)·비율 | `enemies.spore / blob / lump` |
@@ -106,6 +109,14 @@ src/
 - 공격력·공격 속도·사거리 강화와 연사 아이템은 모든 무기에 적용. 발사체 수·관통은 떡꼬치 전용.
 - **새 무기 추가**: `src/weapons/`에 파일 하나(`id`, `init(w)`, `update(game, dt, w)`, `drawUnder/drawOver`, `describe(level)`) → `weapons/index.js`의 `MODULES`에 등록 → `config.weapons`에 수치 항목.
 - 무기 상태는 `player.weaponList`에 있어서 새 판을 시작하면 처음으로 돌아간다.
+
+## 특수 스킬 3종
+
+- 레벨 5 / 10 / 15 에 도달하면 레벨업 카드가 **스킬 3장 중 1장**으로 바뀐다(`skills.unlockLevels`). 이미 가진 스킬은 빠진다.
+- 꽃잎 회오리(곰팡이를 밀어내며 때림) · 시간 멈춤(곰팡이 정지 + 공격 빨라짐) · 거대 떡(커지고 무적, 부딪힌 곰팡이를 짓누름). 각각 쿨타임이 있다.
+- 사용: PC는 1·2·3 키(스페이스=첫 스킬), 모바일은 오른쪽 아래 버튼. 버튼 자리는 `render.js SKILL_LAYOUT`.
+- 버튼을 누른 손가락은 이동·조이스틱에 쓰이지 않는다(`input.blockZones`) → 한 손가락으로 움직이며 다른 손가락으로 스킬 사용 가능.
+- **새 스킬 추가**: `src/skills/`에 파일 하나(`id`, `init`, `activate`, `update`, `drawOver`, `drawIcon`, `describe`) → `skills/index.js`의 `MODULES`에 등록 → `config.skills`에 수치 항목.
 
 ## 성장 시스템
 
@@ -148,7 +159,7 @@ src/
 2. ✅ 경험치·레벨업 강화 카드(일반 70%/희귀 25%/영웅 5%) — `xp.js`, `upgrades.js`
    - 장비(떡 테마): 떡피=최대 체력, 고물=획득 범위, 참기름=이동 속도, 고명=공격력. 중복 선택 시 강화
    - 능력치: 공격 속도, 발사체 수, 관통, 사거리, 회복
-3. ✅(무기 4종) 무기 다양화  /  남은 것: 특수 스킬, 일정 시간마다 보스(왕곰팡이)
+3. ✅ 무기 4종, ✅ 특수 스킬 3종  /  남은 것: 일정 시간마다 보스(왕곰팡이)
    → `skills.js`, `boss.js` 추가 예정
 4. 다듬기: 애니메이션, 효과음, 효과, 스킨 추가(콩찰떡·인절미·꿀떡·무지개떡), 밸런스
 

@@ -5,7 +5,8 @@ import { inView } from '../camera.js';
 // 공격 속도 배율: 강화 카드(공격 속도) × 연사 아이템. 쿨타임을 이 값으로 나눠요.
 export function cooldownScale(p) {
   const rapid = p.rapidTimer > 0 ? CONFIG.items.types.rapid.fireRateMultiplier : 1;
-  return p.fireRateMul * rapid;
+  const haste = p.hasteTimer > 0 ? CONFIG.skills.timestop.haste : 1; // 시간 멈춤 스킬
+  return p.fireRateMul * rapid * haste;
 }
 
 // 가장 가까운 적(사거리 안 + 화면에 보이는 적만). 없으면 null
