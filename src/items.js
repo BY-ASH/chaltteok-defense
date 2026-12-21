@@ -7,7 +7,8 @@ import { addRing, addText } from './effects.js';
 const ICFG = CONFIG.items;
 const TYPES = ICFG.types;
 const TYPE_IDS = Object.keys(TYPES);
-const { width: W, height: H } = CONFIG.map;
+const { width: VW, height: VH } = CONFIG.view;
+const { width: MW, height: MH } = CONFIG.map;
 
 function pickItemType() {
   const total = TYPE_IDS.reduce((s, id) => s + TYPES[id].weight, 0);
@@ -19,15 +20,19 @@ function pickItemType() {
   return TYPE_IDS[0];
 }
 
+// 지금 보이는 화면 안(위쪽 정보 영역·아래쪽 조이스틱 근처 제외)에 나와요.
 export function spawnItem(game, typeId = pickItemType()) {
   const m = ICFG.edgeMargin;
   const p = game.player;
+  const { x: cx, y: cy } = game.cam;
   // 떡 바로 옆에는 나오지 않게 몇 번 다시 뽑기
   let x;
   let y;
   for (let tries = 0; tries < 8; tries++) {
-    x = m + Math.random() * (W - m * 2);
-    y = m + Math.random() * (H - m * 2);
+    x = cx + m + Math.random() * (VW - m * 2);
+    y = cy + ICFG.topMargin + Math.random() * (VH - ICFG.topMargin - ICFG.bottomMargin);
+    x = Math.max(m, Math.min(MW - m, x));
+    y = Math.max(m, Math.min(MH - m, y));
     if (Math.hypot(x - p.x, y - p.y) > 120) break;
   }
   game.items.push({ type: typeId, x, y, r: ICFG.radius, life: ICFG.lifeTime, age: 0 });

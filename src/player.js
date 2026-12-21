@@ -49,7 +49,14 @@ export function updatePlayer(game, dt, input) {
   } else if (stick.x !== 0 || stick.y !== 0) {
     mx = stick.x;
     my = stick.y;
-  } else if (input.mouseTarget) {
+  } else if (input.mouseDown || input.mouseTarget) {
+    // 마우스는 화면 좌표 → 맵 좌표로 바꿔서 목표로 삼아요.
+    // 누르고 있는 동안은 카메라가 움직여도 커서 쪽을 계속 따라가게 매 프레임 다시 계산
+    if (input.mouseDown) {
+      if (!input.mouseTarget) input.mouseTarget = { x: 0, y: 0 };
+      input.mouseTarget.x = input.mouseScreen.x + game.cam.x;
+      input.mouseTarget.y = input.mouseScreen.y + game.cam.y;
+    }
     const dx = input.mouseTarget.x - p.x;
     const dy = input.mouseTarget.y - p.y;
     const d = Math.hypot(dx, dy);
@@ -68,7 +75,7 @@ export function updatePlayer(game, dt, input) {
   p.x += mx * step;
   p.y += my * step;
 
-  // 맵 밖으로 못 나가게
+  // 맵(넓은 떡판) 밖으로 못 나가게
   p.x = Math.max(p.r, Math.min(W - p.r, p.x));
   p.y = Math.max(p.r, Math.min(H - p.r, p.y));
 

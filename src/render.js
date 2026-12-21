@@ -3,58 +3,84 @@ import { CONFIG } from './config.js';
 import { SKINS } from './skins/index.js';
 import { levelDuration, levelTimeLeft } from './level.js';
 import { drawEnemy } from './enemyArt.js';
+import { inView } from './camera.js';
 
-const { width: W, height: H } = CONFIG.map;
+// W, H = 화면(세로 9:16) 크기. 버튼·HUD는 화면 좌표, 떡·곰팡이는 맵 좌표(카메라만큼 옮겨 그림)
+const { width: W, height: H } = CONFIG.view;
+const { width: MW, height: MH } = CONFIG.map;
 const FONT = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
 const TEXT = '#6b4f45';
 const TEXT_SOFT = '#a4857a';
 
-// 타이틀 화면 버튼 위치(main.js 에서 클릭 판정에 씀)
+// ---------------- 버튼 위치(화면 좌표, main.js 에서 클릭 판정에 씀) ----------------
+//  모바일 엄지로 누르기 편하게 버튼 높이는 64px 이상, 버튼 사이는 넉넉히 띄웠어요.
 export const TITLE_LAYOUT = {
-  preview: { x: W / 2, y: 300, r: 52 },
-  prev: { x: W / 2 - 150, y: 300, r: 30 },
-  next: { x: W / 2 + 150, y: 300, r: 30 },
-  start: { x: W / 2 - 110, y: 420, w: 220, h: 56 },
+  preview: { x: W / 2, y: 440, r: 64 },
+  prev: { x: W / 2 - 170, y: 440, r: 36 },
+  next: { x: W / 2 + 170, y: 440, r: 36 },
+  start: { x: W / 2 - 150, y: 650, w: 300, h: 76 },
 };
 
-// 플레이 중 일시정지 버튼(모바일용, PC에서도 클릭 가능)
+// 플레이 중 일시정지 버튼(오른쪽 위)
 export const HUD_LAYOUT = {
-  pause: { x: 252, y: 27, r: 18 },
+  pause: { x: W - 44, y: 46, r: 28 },
 };
 
 export const PAUSE_LAYOUT = {
-  resume: { x: W / 2 - 110, y: H / 2 + 10, w: 220, h: 54 },
-  title: { x: W / 2 - 90, y: H / 2 + 80, w: 180, h: 44 },
+  resume: { x: W / 2 - 150, y: 470, w: 300, h: 76 },
+  title: { x: W / 2 - 130, y: 576, w: 260, h: 64 },
 };
 
 export const GAMEOVER_LAYOUT = {
-  retry: { x: W / 2 - 230, y: H / 2 + 50, w: 220, h: 54 },
-  title: { x: W / 2 + 10, y: H / 2 + 50, w: 220, h: 54 },
+  retry: { x: W / 2 - 150, y: 560, w: 300, h: 76 },
+  title: { x: W / 2 - 130, y: 666, w: 260, h: 64 },
 };
 
-// ---------------- 배경(한 번만 그려서 재사용) ----------------
-let bgCache = null;
-function background() {
-  if (bgCache) return bgCache;
-  const dpr = window.devicePixelRatio || 1;
-  const c = document.createElement('canvas');
-  c.width = W * dpr;
-  c.height = H * dpr;
-  const g = c.getContext('2d');
-  g.scale(dpr, dpr);
-  g.fillStyle = CONFIG.map.background;
-  g.fillRect(0, 0, W, H);
-  g.fillStyle = CONFIG.map.dotColor;
+// ---------------- 배경: 점무늬 바닥(작은 타일을 반복해 채움) ----------------
+//  넓은 맵 전체를 한 장으로 만들면 메모리를 많이 써서, 점 하나 크기의 타일을 패턴으로 반복해요.
+let bgPattern = null;
+let bgPatternScale = 0;
+function floorPattern(ctx) {
+  const scale = ctx.getTransform().a; // 지금 화면 배율(선명하게 그리려고)
+  if (bgPattern && bgPatternScale === scale) return bgPattern;
   const gap = CONFIG.map.dotGap;
-  for (let y = gap / 2, row = 0; y < H; y += gap, row++) {
-    for (let x = (row % 2 ? gap : gap / 2); x < W; x += gap) {
-      g.beginPath();
-      g.arc(x, y, 3, 0, Math.PI * 2);
-      g.fill();
-    }
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(gap * scale);
+  c.height = Math.ceil(gap * 2 * scale);
+  const g = c.getContext('2d');
+  g.scale(c.width / gap, c.height / (gap * 2));
+  g.fillStyle = CONFIG.map.background;
+  g.fillRect(0, 0, gap, gap * 2);
+  g.fillStyle = CONFIG.map.dotColor;
+  // 지그재그 점: 윗줄은 가운데, 아랫줄은 양 끝(이웃 타일과 이어져 한 점이 됨)
+  for (const [x, y] of [[gap / 2, gap / 2], [0, gap * 1.5], [gap, gap * 1.5]]) {
+    g.beginPath();
+    g.arc(x, y, 3, 0, Math.PI * 2);
+    g.fill();
   }
-  bgCache = c;
-  return c;
+  bgPattern = ctx.createPattern(c, 'repeat');
+  bgPattern.setTransform(new DOMMatrix().scale(gap / c.width, (gap * 2) / c.height));
+  bgPatternScale = scale;
+  return bgPattern;
+}
+
+// 맵 바닥 + 바깥 + 테두리(카메라만큼 옮겨진 상태에서 호출)
+function drawFloor(ctx, cam) {
+  ctx.fillStyle = CONFIG.map.outside;
+  ctx.fillRect(cam.x, cam.y, W, H);
+  ctx.fillStyle = floorPattern(ctx);
+  ctx.fillRect(0, 0, MW, MH);
+  ctx.strokeStyle = CONFIG.map.edgeColor;
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.roundRect(-4, -4, MW + 8, MH + 8, 24);
+  ctx.stroke();
+}
+
+// 타이틀 등 카메라 없는 화면용 바닥
+function drawPlainFloor(ctx) {
+  ctx.fillStyle = floorPattern(ctx);
+  ctx.fillRect(0, 0, W, H);
 }
 
 function text(ctx, str, x, y, size, color = TEXT, align = 'center', weight = 'bold') {
@@ -134,7 +160,7 @@ function drawEnemies(ctx, game) {
   const list = game.enemies.active;
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
-    if (!e.alive) continue;
+    if (!e.alive || !inView(game.cam, e.x, e.y, e.r * 2)) continue; // 화면 밖은 안 그림
     const variant = e.flash > 0 ? 'flash' : frozen ? 'frozen' : 'normal';
     drawEnemy(ctx, e, variant, frozen ? 0 : Math.sin(e.phase) * 0.06);
   }
@@ -271,6 +297,7 @@ export function drawItemIcon(ctx, type, x, y, r) {
 function drawItems(ctx, game) {
   const blinkBefore = CONFIG.items.blinkBefore;
   for (const it of game.items) {
+    if (!inView(game.cam, it.x, it.y, it.r * 2)) continue;
     // 사라지기 직전 깜빡임
     if (it.life < blinkBefore && Math.floor(it.life * 8) % 2 === 0) continue;
     const bob = Math.sin(it.age * 4) * 3;
@@ -308,53 +335,67 @@ function drawEffects(ctx, game) {
   ctx.globalAlpha = 1;
 }
 
-// ---------------- HUD(체력, 레벨, 시간, 버프) ----------------
+// ---------------- HUD(체력, 레벨, 시간, 버프) — 화면 좌표 ----------------
+const BUFF_KEYS = [
+  ['shield', (g) => g.player.shieldTimer],
+  ['speed', (g) => g.player.speedTimer],
+  ['rapid', (g) => g.player.rapidTimer],
+  ['multi', (g) => g.player.multiTimer],
+  ['ice', (g) => g.freezeTimer],
+  ['slow', (g) => g.slowTimer],
+];
+
+let hudShade = null; // 위쪽 정보 띠 그라데이션(한 번 만들어 재사용)
+
 function drawHud(ctx, game) {
   const p = game.player;
 
-  // 체력
-  roundBar(ctx, 20, 18, 200, 18, p.hp / p.maxHp, 'rgba(255,255,255,0.7)', p.hp / p.maxHp > 0.3 ? '#ff9fb5' : '#ff7a8a');
-  text(ctx, `${Math.ceil(p.hp)} / ${p.maxHp}`, 120, 27, 12, '#ffffff');
+  // 위쪽 정보 띠(배경 위에서도 글자가 잘 보이게 살짝 깔아 줌)
+  if (!hudShade) {
+    hudShade = ctx.createLinearGradient(0, 0, 0, 150);
+    hudShade.addColorStop(0, 'rgba(251, 238, 228, 0.92)');
+    hudShade.addColorStop(1, 'rgba(251, 238, 228, 0)');
+  }
+  ctx.fillStyle = hudShade;
+  ctx.fillRect(0, 0, W, 150);
 
-  // 레벨 + 남은 시간
-  const dur = levelDuration(game.level);
-  const left = levelTimeLeft(game);
-  text(ctx, `레벨 ${game.level}`, W / 2, 20, 20);
-  roundBar(ctx, W / 2 - 150, 36, 300, 10, game.levelTime / dur, 'rgba(255,255,255,0.7)', '#ffcf8a');
-  text(ctx, `${Math.ceil(left)}초 버티기`, W / 2, 58, 12, TEXT_SOFT);
+  // 1줄: 체력(왼쪽) · 처치 수(가운데 오른쪽) · 일시정지(오른쪽)
+  roundBar(ctx, 20, 30, 230, 24, p.hp / p.maxHp, 'rgba(255,255,255,0.8)', p.hp / p.maxHp > 0.3 ? '#ff9fb5' : '#ff7a8a');
+  text(ctx, `${Math.ceil(p.hp)} / ${p.maxHp}`, 135, 42, 14, '#ffffff');
+  text(ctx, `처치 ${game.kills}`, W - 88, 36, 18, TEXT, 'right');
+  text(ctx, `최고 레벨 ${game.best}`, W - 88, 58, 13, TEXT_SOFT, 'right');
 
-  // 일시정지 버튼
   const pb = HUD_LAYOUT.pause;
-  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.beginPath();
   ctx.arc(pb.x, pb.y, pb.r, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#e8a594';
   ctx.beginPath();
-  ctx.roundRect(pb.x - 6, pb.y - 7, 4, 14, 2);
-  ctx.roundRect(pb.x + 2, pb.y - 7, 4, 14, 2);
+  ctx.roundRect(pb.x - 8, pb.y - 9, 5, 18, 2.5);
+  ctx.roundRect(pb.x + 3, pb.y - 9, 5, 18, 2.5);
   ctx.fill();
 
-  // 처치 수 · 최고 기록
-  text(ctx, `처치 ${game.kills}`, W - 20, 22, 16, TEXT, 'right');
-  text(ctx, `최고 레벨 ${game.best}`, W - 20, 44, 12, TEXT_SOFT, 'right');
+  // 2줄: 레벨 + 남은 시간
+  const dur = levelDuration(game.level);
+  const left = levelTimeLeft(game);
+  text(ctx, `레벨 ${game.level}`, 20, 90, 22, TEXT, 'left');
+  roundBar(ctx, 118, 84, W - 138, 12, game.levelTime / dur, 'rgba(255,255,255,0.8)', '#ffcf8a');
+  text(ctx, `${Math.ceil(left)}초 버티기`, W - 20, 112, 13, TEXT_SOFT, 'right');
 
-  // 지속 중인 버프
-  const buffs = [];
-  if (p.shieldTimer > 0) buffs.push(['shield', p.shieldTimer]);
-  if (p.speedTimer > 0) buffs.push(['speed', p.speedTimer]);
-  if (p.rapidTimer > 0) buffs.push(['rapid', p.rapidTimer]);
-  if (p.multiTimer > 0) buffs.push(['multi', p.multiTimer]);
-  if (game.freezeTimer > 0) buffs.push(['ice', game.freezeTimer]);
-  if (game.slowTimer > 0) buffs.push(['slow', game.slowTimer]);
-  buffs.forEach(([type, t], i) => {
-    const x = 36 + i * 64;
-    drawItemIcon(ctx, type, x, H - 34, 16);
-    text(ctx, `${t.toFixed(1)}`, x + 22, H - 34, 13, TEXT, 'left');
-  });
+  // 3줄: 지속 중인 버프(아이콘 + 남은 초)
+  let n = 0;
+  for (let i = 0; i < BUFF_KEYS.length; i++) {
+    const t = BUFF_KEYS[i][1](game);
+    if (t <= 0) continue;
+    const x = 36 + n * 74;
+    drawItemIcon(ctx, BUFF_KEYS[i][0], x, 138, 15);
+    text(ctx, t.toFixed(1), x + 21, 138, 13, TEXT, 'left');
+    n++;
+  }
 
   if (CONFIG.debug.showFps) {
-    text(ctx, `FPS ${Math.round(game.fps)} · 곰팡이 ${game.enemies.count}`, W - 14, H - 16, 11, TEXT_SOFT, 'right', 'normal');
+    text(ctx, `FPS ${Math.round(game.fps)} · 곰팡이 ${game.enemies.count}`, W - 12, H - 14, 11, TEXT_SOFT, 'right', 'normal');
   }
 }
 
@@ -369,7 +410,7 @@ function button(ctx, b, label, color = '#ffb4a2') {
   ctx.beginPath();
   ctx.roundRect(b.x, b.y, b.w, b.h, b.h / 2);
   ctx.fill();
-  text(ctx, label, b.x + b.w / 2, b.y + b.h / 2, 20, '#ffffff');
+  text(ctx, label, b.x + b.w / 2, b.y + b.h / 2, 22, '#ffffff');
 }
 
 function arrowButton(ctx, a, dir) {
@@ -387,11 +428,11 @@ function arrowButton(ctx, a, dir) {
 }
 
 export function drawTitle(ctx, game) {
-  ctx.drawImage(background(), 0, 0, W, H);
+  drawPlainFloor(ctx);
   const L = TITLE_LAYOUT;
 
-  text(ctx, '찰떡방위대', W / 2, 120, 64);
-  text(ctx, '곰팡이 군단으로부터 떡을 지켜라!', W / 2, 178, 18, TEXT_SOFT);
+  text(ctx, '찰떡방위대', W / 2, 200, 62);
+  text(ctx, '곰팡이 군단으로부터 떡을 지켜라!', W / 2, 262, 19, TEXT_SOFT);
 
   // 스킨 고르기
   const skin = SKINS[game.skinIndex];
@@ -401,84 +442,105 @@ export function drawTitle(ctx, game) {
   });
   arrowButton(ctx, L.prev, -1);
   arrowButton(ctx, L.next, 1);
-  text(ctx, skin.name, W / 2, 378, 22);
-  text(ctx, `${skin.description}  (${game.skinIndex + 1}/${SKINS.length})`, W / 2, 400, 13, TEXT_SOFT, 'center', 'normal');
+  text(ctx, skin.name, W / 2, 548, 24);
+  text(ctx, `${skin.description}  (${game.skinIndex + 1}/${SKINS.length})`, W / 2, 580, 14, TEXT_SOFT, 'center', 'normal');
 
   const touch = game.input?.usingTouch;
   button(ctx, L.start, touch ? '시작하기' : 'Enter  시작');
 
-  if (touch) {
-    text(ctx, '이동: 화면을 누른 채 끌기(조이스틱)     공격: 자동', W / 2, 520, 14, TEXT_SOFT, 'center', 'normal');
-    text(ctx, '떡 고르기: ◀ ▶ 터치     일시정지: 위쪽 Ⅱ 버튼', W / 2, 544, 14, TEXT_SOFT, 'center', 'normal');
-  } else {
-    text(ctx, '이동: 방향키 / WASD / 마우스 클릭·드래그     공격: 자동', W / 2, 520, 14, TEXT_SOFT, 'center', 'normal');
-    text(ctx, '떡 고르기: ← →     일시정지: P', W / 2, 544, 14, TEXT_SOFT, 'center', 'normal');
-  }
-  if (game.best > 0) text(ctx, `최고 기록: 레벨 ${game.best}`, W / 2, 590, 16, '#e8a594');
+  const help = touch
+    ? ['이동: 아래쪽 화면을 누른 채 끌기', '공격: 자동  ·  떡 고르기: ◀ ▶', '일시정지: 오른쪽 위 Ⅱ 버튼']
+    : ['이동: 방향키 / WASD / 마우스 클릭·드래그', '공격: 자동  ·  떡 고르기: ← →', '일시정지: P'];
+  help.forEach((line, i) => text(ctx, line, W / 2, 790 + i * 26, 15, TEXT_SOFT, 'center', 'normal'));
+  if (game.best > 0) text(ctx, `최고 기록: 레벨 ${game.best}`, W / 2, 900, 17, '#e8a594');
 }
 
 export function drawGame(ctx, game) {
-  ctx.drawImage(background(), 0, 0, W, H);
+  // 1) 맵(카메라만큼 옮겨서 그림)
+  const cam = game.cam;
+  ctx.save();
+  ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
+  drawFloor(ctx, cam);
   drawItems(ctx, game);
   drawEnemies(ctx, game);
   drawPlayer(ctx, game);
   drawBullets(ctx, game);
   drawEffects(ctx, game);
+  ctx.restore();
 
-  // 얼음: 화면 전체에 차가운 빛
+  // 2) 화면 전체 색 효과
   if (game.freezeTimer > 0) {
     ctx.fillStyle = 'rgba(168, 220, 240, 0.15)';
     ctx.fillRect(0, 0, W, H);
   }
-  // 조청: 화면 전체에 달콤한 호박색 빛
   if (game.slowTimer > 0) {
     ctx.fillStyle = 'rgba(227, 183, 127, 0.12)';
     ctx.fillRect(0, 0, W, H);
   }
+
+  // 3) UI(화면 좌표 그대로)
   drawHud(ctx, game);
   if (game.state === 'play' || game.state === 'clear') drawStick(ctx, game);
 
   const touch = game.input?.usingTouch;
   if (game.state === 'paused') {
     veil(ctx);
-    text(ctx, '일시정지', W / 2, H / 2 - 50, 44);
+    text(ctx, '일시정지', W / 2, 390, 46);
     button(ctx, PAUSE_LAYOUT.resume, touch ? '계속하기' : 'P  계속하기');
     button(ctx, PAUSE_LAYOUT.title, touch ? '타이틀로' : 'Esc  타이틀로', '#cbb3a8');
   } else if (game.state === 'clear') {
     const k = Math.min(1, (CONFIG.level.clearDelay - game.clearTimer) * 4);
     ctx.globalAlpha = k;
     veil(ctx, 0.35);
-    text(ctx, `레벨 ${game.level} 클리어!`, W / 2, H / 2 - 16, 48);
-    text(ctx, `체력 +${CONFIG.level.clearHeal}   ·   다음 레벨 준비 중…`, W / 2, H / 2 + 34, 16, TEXT_SOFT, 'center', 'normal');
+    text(ctx, `레벨 ${game.level} 클리어!`, W / 2, H / 2 - 20, 44);
+    text(ctx, `체력 +${CONFIG.level.clearHeal}  ·  다음 레벨 준비 중…`, W / 2, H / 2 + 30, 16, TEXT_SOFT, 'center', 'normal');
     ctx.globalAlpha = 1;
   } else if (game.state === 'gameover') {
-    veil(ctx, 0.7);
-    text(ctx, '말랑… 떡이 쓰러졌어요', W / 2, H / 2 - 90, 40);
-    text(ctx, `도달 레벨 ${game.level}   ·   곰팡이 처치 ${game.kills}`, W / 2, H / 2 - 30, 20);
+    veil(ctx, 0.75);
+    text(ctx, '말랑…', W / 2, 300, 40);
+    text(ctx, '떡이 쓰러졌어요', W / 2, 350, 36);
+    text(ctx, `도달 레벨 ${game.level}  ·  곰팡이 처치 ${game.kills}`, W / 2, 430, 19);
     if (game.newRecord) {
-      text(ctx, '★ 새 최고 기록! ★', W / 2, H / 2 + 10, 20, '#ff8fab');
+      text(ctx, '★ 새 최고 기록! ★', W / 2, 480, 20, '#ff8fab');
     } else {
-      text(ctx, `최고 기록: 레벨 ${game.best}`, W / 2, H / 2 + 10, 16, TEXT_SOFT);
+      text(ctx, `최고 기록: 레벨 ${game.best}`, W / 2, 480, 16, TEXT_SOFT);
     }
     button(ctx, GAMEOVER_LAYOUT.retry, touch ? '다시 시작' : 'Enter  다시 시작');
     button(ctx, GAMEOVER_LAYOUT.title, touch ? '떡 바꾸기' : 'Esc  떡 바꾸기', '#cbb3a8');
   }
 }
 
-// 터치 조이스틱: 누른 자리에 받침, 손가락 쪽으로 손잡이
+// 터치 조이스틱(화면 좌표): 누른 자리에 받침, 손가락 쪽으로 손잡이.
+// 손대기 전에는 왼쪽 아래 기본 자리에 흐릿하게 보여서 어디를 누르면 되는지 알려줘요.
 function drawStick(ctx, game) {
-  const s = game.input?.stick;
-  if (!s || !s.active) return;
-  const R = CONFIG.touch.stickRadius;
+  const input = game.input;
+  const s = input?.stick;
+  if (!s) return;
+  const T = CONFIG.touch;
+  const R = T.stickRadius;
+  if (!s.active) {
+    if (!input.usingTouch) return;
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.beginPath();
+    ctx.arc(T.homeX, T.homeY, R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(232,165,148,0.55)';
+    ctx.beginPath();
+    ctx.arc(T.homeX, T.homeY, R * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    return;
+  }
   const dx = s.x - s.ax;
   const dy = s.y - s.ay;
   const d = Math.hypot(dx, dy);
   const k = d > R ? R / d : 1;
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
   ctx.beginPath();
   ctx.arc(s.ax, s.ay, R, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = 'rgba(232,165,148,0.55)';
+  ctx.fillStyle = 'rgba(232,165,148,0.6)';
   ctx.beginPath();
   ctx.arc(s.ax + dx * k, s.ay + dy * k, R * 0.42, 0, Math.PI * 2);
   ctx.fill();

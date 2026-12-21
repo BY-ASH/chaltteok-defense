@@ -4,10 +4,11 @@ import {
   spawnInterval, spawnBatch, enemySpeedMultiplier, enemyHpMultiplier,
 } from './level.js';
 import { addPop } from './effects.js';
+import { inView } from './camera.js';
 
 const TYPES = CONFIG.enemies;
 const TYPE_IDS = Object.keys(TYPES);
-const { width: W, height: H } = CONFIG.map;
+const { width: VW, height: VH } = CONFIG.view;
 
 // 가장 큰 적의 반지름(충돌 검사 범위 계산용)
 export const MAX_ENEMY_RADIUS = Math.max(...TYPE_IDS.map((id) => TYPES[id].radius));
@@ -20,7 +21,7 @@ export function makeEnemy() {
     hp: 1, maxHp: 1, speed: 0, damage: 0,
     flash: 0, // 맞았을 때 하얗게 번쩍이는 시간
     phase: 0, // 말랑말랑 흔들림용
-    entered: false, // 맵 안으로 한 번이라도 들어왔는지
+    entered: false, // 화면 안으로 한 번이라도 들어왔는지
   };
 }
 
@@ -41,18 +42,20 @@ function pickType(level) {
   return TYPE_IDS[0];
 }
 
-// 화면 가장자리 바깥에서 등장
+// 지금 보이는 화면의 가장자리 바로 바깥에서 등장(넓은 맵이라 맵 끝이 아니라 화면 끝 기준)
 export function spawnEnemy(game, typeId) {
   if (game.enemies.count >= CONFIG.spawn.maxEnemies) return null;
   const t = TYPES[typeId];
   const e = game.enemies.acquire();
-  const margin = t.radius + 6;
+  const margin = t.radius + CONFIG.spawn.spawnMargin;
+  const { x: cx, y: cy } = game.cam;
 
-  const side = Math.floor(Math.random() * 4);
-  if (side === 0) { e.x = Math.random() * W; e.y = -margin; }
-  else if (side === 1) { e.x = W + margin; e.y = Math.random() * H; }
-  else if (side === 2) { e.x = Math.random() * W; e.y = H + margin; }
-  else { e.x = -margin; e.y = Math.random() * H; }
+  // 세로 화면이라 위·아래 변이 짧아요. 변 길이에 비례해 고르면 사방에서 고르게 나와요.
+  const roll = Math.random() * (VW + VH) * 2;
+  if (roll < VW) { e.x = cx + roll; e.y = cy - margin; }
+  else if (roll < VW * 2) { e.x = cx + roll - VW; e.y = cy + VH + margin; }
+  else if (roll < VW * 2 + VH) { e.x = cx - margin; e.y = cy + roll - VW * 2; }
+  else { e.x = cx + VW + margin; e.y = cy + roll - VW * 2 - VH; }
 
   const level = game.level;
   e.type = typeId;
@@ -94,6 +97,7 @@ export function updateEnemies(game, dt) {
   const p = game.player;
   const sep = CONFIG.spawn.separation;
   const list = game.enemies.active;
+  const despawnSq = CONFIG.spawn.despawnDistance ** 2;
 
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
@@ -105,13 +109,9 @@ export function updateEnemies(game, dt) {
     if (e.behavior === 'straight') {
       e.x += e.vx * dt;
       e.y += e.vy * dt;
-      const inside = e.x > 0 && e.x < W && e.y > 0 && e.y < H;
-      if (inside) e.entered = true;
-      // 맵을 지나쳐 완전히 나가면 사라짐
-      const out = 80;
-      if (e.entered && (e.x < -out || e.x > W + out || e.y < -out || e.y > H + out)) {
-        e.alive = false;
-      }
+      // 화면을 지나쳐 완전히 나가면 사라짐
+      if (inView(game.cam, e.x, e.y)) e.entered = true;
+      else if (e.entered && !inView(game.cam, e.x, e.y, 80)) e.alive = false;
     } else {
       // 추적형: 떡을 향해 이동
       const dx = p.x - e.x;
@@ -141,6 +141,10 @@ export function updateEnemies(game, dt) {
       e.x += mx * dt;
       e.y += my * dt;
     }
+    // 떡에게서 너무 멀어진 적은 정리(계속 쌓여서 느려지는 것 방지)
+    const fx = e.x - p.x;
+    const fy = e.y - p.y;
+    if (fx * fx + fy * fy > despawnSq) e.alive = false;
   }
 }
 

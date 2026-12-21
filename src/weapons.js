@@ -2,22 +2,23 @@
 import { CONFIG } from './config.js';
 import { circlesOverlap } from './collision.js';
 import { damageEnemy, MAX_ENEMY_RADIUS } from './enemies.js';
+import { inView } from './camera.js';
 
 const WCFG = CONFIG.weapon;
-const { width: W, height: H } = CONFIG.map;
 
 export function makeBullet() {
   return { alive: false, x: 0, y: 0, vx: 0, vy: 0, r: 5, angle: 0, life: 0, damage: 0 };
 }
 
-// 가장 가까운 적(사거리 안). 없으면 null
+// 가장 가까운 적(사거리 안 + 화면에 보이는 적만). 없으면 null
+// 세로 화면은 좌우가 좁아서, 안 보이는 적을 쏘면 허공에 쏘는 것처럼 보여요.
 export function findNearestEnemy(game, x, y, range) {
   let best = null;
   let bestD = range * range;
   const list = game.enemies.active;
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
-    if (!e.alive) continue;
+    if (!e.alive || !inView(game.cam, e.x, e.y, e.r * 0.5)) continue;
     const dx = e.x - x;
     const dy = e.y - y;
     const d = dx * dx + dy * dy;
@@ -68,7 +69,8 @@ export function updateBullets(game, dt) {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;
-    if (b.life <= 0 || b.x < -20 || b.x > W + 20 || b.y < -20 || b.y > H + 20) {
+    // 다 날아갔거나 화면 밖으로 나가면 정리
+    if (b.life <= 0 || !inView(game.cam, b.x, b.y, 40)) {
       b.alive = false;
       continue;
     }

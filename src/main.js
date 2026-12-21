@@ -4,6 +4,7 @@ import { CONFIG } from './config.js';
 import { Input } from './input.js';
 import { Pool } from './pool.js';
 import { SpatialGrid } from './collision.js';
+import { createCamera, snapCamera, updateCamera } from './camera.js';
 import { createPlayer, updatePlayer, checkPlayerHits } from './player.js';
 import {
   makeEnemy, updateSpawning, updateEnemies, clearAllEnemies, spawnEnemy,
@@ -20,25 +21,36 @@ import {
   loadBestLevel, saveBestLevel, loadSkinId, saveSkinId,
 } from './storage.js';
 
-const { width: W, height: H } = CONFIG.map;
+const { width: MW, height: MH } = CONFIG.map; // 맵(넓은 떡판) 크기
+const { width: VW, height: VH } = CONFIG.view; // 화면(세로 9:16) 크기
 const PERF = CONFIG.performance;
 
-// ---------------- 캔버스 준비(선명하게 + 창 크기에 맞게) ----------------
+// ---------------- 캔버스 준비(세로 9:16 비율 유지 + 선명하게) ----------------
+//  화면에 들어가는 가장 큰 9:16 크기로 맞추고, 남는 공간은 여백(PC는 좌우, 길쭉한 폰은 위아래)으로 둬요.
+//  실제 픽셀 수도 화면 크기 × 기기 배율로 다시 맞춰서 흐려지지 않게 해요.
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-const dpr = window.devicePixelRatio || 1;
-canvas.width = W * dpr;
-canvas.height = H * dpr;
-ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+let renderScale = 1; // 게임 좌표 1 = 캔버스 픽셀 renderScale 개
 
 function fitCanvas() {
-  const vw = window.visualViewport?.width || window.innerWidth;
-  const vh = window.visualViewport?.height || window.innerHeight;
-  const scale = Math.min(vw / W, vh / H, 1.5);
-  canvas.style.width = `${Math.floor(W * scale)}px`;
-  canvas.style.height = `${Math.floor(H * scale)}px`;
+  // 아이폰 노치·홈바 같은 안전 영역은 body padding(CSS env)으로 빠져 있어요.
+  const st = getComputedStyle(document.body);
+  const padX = parseFloat(st.paddingLeft) + parseFloat(st.paddingRight);
+  const padY = parseFloat(st.paddingTop) + parseFloat(st.paddingBottom);
+  const vw = (window.visualViewport?.width || window.innerWidth) - padX;
+  const vh = (window.visualViewport?.height || window.innerHeight) - padY;
+  const scale = Math.max(0.1, Math.min(vw / VW, vh / VH));
+  const cssW = Math.floor(VW * scale);
+  const cssH = Math.floor(VH * scale);
+  canvas.style.width = `${cssW}px`;
+  canvas.style.height = `${cssH}px`;
+  const ratio = Math.min(CONFIG.view.maxPixelRatio, window.devicePixelRatio || 1);
+  canvas.width = Math.round(cssW * ratio);
+  canvas.height = Math.round(cssH * ratio);
+  renderScale = canvas.width / VW;
 }
 window.addEventListener('resize', fitCanvas);
+window.addEventListener('orientationchange', () => setTimeout(fitCanvas, 200));
 window.visualViewport?.addEventListener('resize', fitCanvas);
 fitCanvas();
 
@@ -56,7 +68,8 @@ const game = {
   bullets: new Pool(makeBullet, PERF.bulletPoolSize),
   items: [],
   effects: [],
-  grid: new SpatialGrid(W, H, PERF.gridCellSize),
+  grid: new SpatialGrid(MW, MH, PERF.gridCellSize),
+  cam: createCamera(), // 화면이 맵의 어디를 보고 있는지
   spawnTimer: 0,
   itemTimer: 0,
   freezeTimer: 0,
@@ -87,6 +100,7 @@ function startRun() {
   game.kills = 0;
   game.newRecord = false;
   input.cancelPointer();
+  snapCamera(game.cam, game.player);
   startLevel();
   game.state = 'play';
 }
@@ -131,12 +145,12 @@ function updateTitle() {
   }
 }
 
-// 모바일: 시작할 때 전체 화면 + 가로 고정 시도(지원하지 않는 기기는 그냥 넘어가요)
+// 모바일: 시작할 때 전체 화면 + 세로 고정 시도(지원하지 않는 기기는 그냥 넘어가요)
 function enterFullscreen() {
   try {
     const el = document.documentElement;
     if (!document.fullscreenElement && el.requestFullscreen) {
-      el.requestFullscreen().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+      el.requestFullscreen().then(() => screen.orientation?.lock?.('portrait')).catch(() => {});
     }
   } catch {
     /* 무시 */
@@ -165,6 +179,7 @@ function updatePlay(dt) {
   }
 
   updatePlayer(game, dt, input);
+  updateCamera(game.cam, game.player, dt);
 
   rebuildGrid();
   updateSpawning(game, dt);
@@ -208,6 +223,7 @@ function updateClear(dt) {
     return;
   }
   updatePlayer(game, dt, input); // 쉬는 동안에도 움직일 수 있어요
+  updateCamera(game.cam, game.player, dt);
   game.clearTimer -= dt;
   if (game.clearTimer <= 0) {
     game.level++;
@@ -278,6 +294,8 @@ function frame(now) {
   }
   if (game.state !== 'paused' && game.state !== 'title') updateEffects(game, dt);
 
+  // 게임 좌표(540×960) → 캔버스 픽셀
+  ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
   if (game.state === 'title') drawTitle(ctx, game);
   else drawGame(ctx, game);
 

@@ -1,6 +1,8 @@
 // 입력 처리
 //  - PC: 키보드(방향키/WASD, P, Enter, Esc) + 마우스(클릭하면 그 지점으로, 누른 채 끌면 따라감)
-//  - 모바일: 화면 아무 곳이나 누르고 끌면 그 자리에 가상 조이스틱이 생겨요
+//  - 모바일: 화면 아래쪽(조이스틱 영역)을 누르고 끌면 그 자리에 가상 조이스틱이 생겨요.
+//    위쪽은 버튼 영역이라, 한 손가락으로 움직이면서 다른 손가락으로 버튼을 누를 수 있어요(멀티터치).
+//  좌표는 모두 '화면 좌표'(540×960)예요. 맵 좌표로 바꾸는 건 카메라를 아는 쪽(player.js)에서 해요.
 import { CONFIG } from './config.js';
 
 const BLOCK_DEFAULT = new Set([
@@ -13,7 +15,8 @@ export class Input {
     this.down = new Set(); // 지금 눌려 있는 키
     this.pressed = new Set(); // 이번 프레임에 새로 눌린 키
     this.mouseDown = false;
-    this.mouseTarget = null; // {x, y} 마우스로 지정한 이동 목표
+    this.mouseTarget = null; // {x, y} 마우스로 지정한 이동 목표(맵 좌표, player.js 가 채움)
+    this.mouseScreen = { x: 0, y: 0 }; // 마우스 위치(화면 좌표)
     this.clicks = []; // 이번 프레임의 클릭·탭 위치(버튼용)
     this.blurred = false; // 창이 포커스를 잃었는지
 
@@ -41,7 +44,7 @@ export class Input {
 
     canvas.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      const p = this.toMap(e);
+      const p = this.toView(e);
       this.clicks.push(p);
       try {
         canvas.setPointerCapture(e.pointerId); // 손가락이 캔버스 밖으로 나가도 계속 추적
@@ -51,17 +54,17 @@ export class Input {
       if (e.pointerType === 'mouse') {
         this.usingTouch = false;
         this.mouseDown = true;
-        this.mouseTarget = p;
-      } else if (!this.stick.active) {
+        this.mouseScreen = p;
+      } else if (!this.stick.active && p.y >= CONFIG.view.height * CONFIG.touch.zoneTop) {
         this.usingTouch = true;
         Object.assign(this.stick, { active: true, id: e.pointerId, ax: p.x, ay: p.y, x: p.x, y: p.y });
       }
     });
     canvas.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'mouse') {
-        if (this.mouseDown) this.mouseTarget = this.toMap(e);
+        if (this.mouseDown) this.mouseScreen = this.toView(e);
       } else if (this.stick.active && e.pointerId === this.stick.id) {
-        const p = this.toMap(e);
+        const p = this.toView(e);
         this.stick.x = p.x;
         this.stick.y = p.y;
       }
@@ -75,12 +78,12 @@ export class Input {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  // 화면 좌표 → 맵 좌표(캔버스가 늘어나 보여도 정확하게)
-  toMap(e) {
+  // 브라우저 좌표 → 게임 화면 좌표(캔버스가 늘어나 보여도 정확하게)
+  toView(e) {
     const rect = this.canvas.getBoundingClientRect();
     return {
-      x: ((e.clientX - rect.left) / rect.width) * CONFIG.map.width,
-      y: ((e.clientY - rect.top) / rect.height) * CONFIG.map.height,
+      x: ((e.clientX - rect.left) / rect.width) * CONFIG.view.width,
+      y: ((e.clientY - rect.top) / rect.height) * CONFIG.view.height,
     };
   }
 
