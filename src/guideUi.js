@@ -14,7 +14,7 @@ const SOFT = '#a4857a';
 const ACCENT = '#e8a594';
 
 export const GUIDE_PAGES = { story: STORY, quick: QUICK, manual: MANUAL };
-export const GUIDE_TITLES = { story: '이야기', quick: '간단 조작법', manual: '상세 사용법' };
+export const GUIDE_TITLES = { story: '이야기', quick: '도움말', manual: '상세 사용법' };
 
 // 화면 배치(main.js 가 클릭 판정에도 써요)
 export const GUIDE_LAYOUT = {
@@ -388,7 +388,10 @@ export function drawGuide(ctx, game) {
 
   // 아래 버튼
   const multi = pages.length > 1;
-  if (multi) {
+  if (g.kind === 'quick') { // 도움말: 이야기 / 자세한 설명서로 넘어갈 수 있어요
+    button(ctx, L.prev, '이야기', '#c3a6ec', true);
+    button(ctx, L.next, '설명서', '#7fb5e8', true);
+  } else if (multi) {
     button(ctx, L.prev, '◀ 이전', '#cbb3a8', g.page > 0);
     button(ctx, L.next, '다음 ▶', '#ffb4a2', g.page < pages.length - 1);
   }

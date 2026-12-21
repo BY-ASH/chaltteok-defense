@@ -89,7 +89,7 @@ export const MAX_STAGE = 50;
 export const MAX_GEAR = 25;
 
 export function normalizeMeta(m) {
-  const base = { v: 3, stars: {}, gear: {}, stage: 1, dish: 'tteokguk', cleared: 0 };
+  const base = { v: 3, stars: {}, gear: {}, stage: 1, dish: 'tteokguk', cleared: 0, cos: { owned: {}, equipped: '', boxes: 0, gold: 0, opened: 0, pity: 0 }, daily: { last: '', streak: 0 } };
   if (!m || typeof m !== 'object') return base;
   const stars = {};
   if (m.stars && typeof m.stars === 'object') {
@@ -114,11 +114,19 @@ export function normalizeMeta(m) {
     }
   }
   const cleared = Object.keys(stars).reduce((mx, k) => Math.max(mx, Number(k)), 0);
+  // 꾸미기 수집(상자 개수·가진 꾸미기·입은 것·천장 횟수)과 오늘의 시루 기록
+  const c = m.cos && typeof m.cos === 'object' ? m.cos : {};
+  const owned = {};
+  if (c.owned && typeof c.owned === 'object') for (const k of Object.keys(c.owned)) if (c.owned[k]) owned[k] = true;
+  const num = (v, max = 9999) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
+  const d = m.daily && typeof m.daily === 'object' ? m.daily : {};
   return {
     v: 3,
     stars,
     gear,
     cleared,
+    cos: { owned, equipped: typeof c.equipped === 'string' && owned[c.equipped] ? c.equipped : '', boxes: num(c.boxes), gold: num(c.gold), opened: num(c.opened), pity: num(c.pity, 99) },
+    daily: { last: typeof d.last === 'string' ? d.last.slice(0, 10) : '', streak: num(d.streak, 999) },
     stage: Math.max(1, Math.min(MAX_STAGE, Math.floor(Number(m.stage)) || 1)),
     dish: typeof m.dish === 'string' ? m.dish : 'tteokguk',
   };

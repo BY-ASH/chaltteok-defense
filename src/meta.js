@@ -120,3 +120,84 @@ export function applyDish(p, dish) {
   if (dish.armor) p.armor = Math.min(0.6, p.armor + dish.armor / 100);
   if (dish.regen) p.regen += dish.regen;
 }
+
+// ---------------- 떡 상자 · 꾸미기 · 오늘의 시루 ----------------
+const COS = CONFIG.cosmetics;
+export const COSMETICS = COS.items;
+
+export function cosmeticById(id) {
+  return COSMETICS.find((c) => c.id === id) || null;
+}
+
+// 스테이지를 클리어했을 때 받는 상자(떡 상자 1개, 별 3개면 황금 상자도 1개)
+export function grantClearBoxes(meta, stars) {
+  meta.cos.boxes += 1;
+  if (stars >= 3) meta.cos.gold += 1;
+  return { normal: 1, gold: stars >= 3 ? 1 : 0 };
+}
+
+function pickRarity(weights) {
+  const ids = Object.keys(weights);
+  let roll = Math.random() * ids.reduce((s, k) => s + weights[k], 0);
+  for (const id of ids) {
+    roll -= weights[id];
+    if (roll <= 0) return id;
+  }
+  return ids[0];
+}
+
+// 상자 열기. 반환 { item, isNew, gold } (상자가 없으면 null)
+//  천장: 일반 상자를 pity 번 열 동안 희귀 이상이 안 나오면 다음 상자는 희귀 이상이에요.
+//  같은 등급 중 아직 없는 것을 먼저 뽑아서, 가진 걸 또 뽑는 일은 그 등급을 다 모은 뒤에만 생겨요.
+export function openBox(meta, gold) {
+  const cos = meta.cos;
+  if (gold ? cos.gold < 1 : cos.boxes < 1) return null;
+  if (gold) cos.gold--;
+  else cos.boxes--;
+  let rarity;
+  if (gold) rarity = pickRarity(COS.goldWeights);
+  else if (cos.pity >= COS.pity - 1) rarity = pickRarity({ rare: COS.weights.rare, epic: COS.weights.epic });
+  else rarity = pickRarity(COS.weights);
+  cos.pity = rarity === 'common' ? cos.pity + 1 : 0;
+  const pool = COSMETICS.filter((c) => c.rarity === rarity);
+  const fresh = pool.filter((c) => !cos.owned[c.id]);
+  const list = fresh.length ? fresh : pool;
+  const item = list[Math.floor(Math.random() * list.length)];
+  const isNew = !cos.owned[item.id];
+  cos.owned[item.id] = true;
+  cos.opened++;
+  if (!cos.equipped) cos.equipped = item.id; // 처음 얻은 꾸미기는 바로 입혀 줘요
+  saveMeta(meta);
+  return { item, isNew, gold };
+}
+
+// 꾸미기 입기/벗기(이미 입고 있으면 벗어요)
+export function equipCosmetic(meta, id) {
+  if (!meta.cos.owned[id]) return false;
+  meta.cos.equipped = meta.cos.equipped === id ? '' : id;
+  saveMeta(meta);
+  return true;
+}
+
+function dayKey(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+export function dailyReady(meta) {
+  return meta.daily.last !== dayKey();
+}
+
+// 오늘의 시루 받기: 떡 상자 1개, 연속 3일마다 황금 상자도 1개. 어제도 받았으면 연속 접속이 이어져요.
+export function claimDaily(meta) {
+  if (!dailyReady(meta)) return null;
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  meta.daily.streak = meta.daily.last === dayKey(yesterday) ? meta.daily.streak + 1 : 1;
+  meta.daily.last = dayKey();
+  meta.cos.boxes += 1;
+  const bonus = meta.daily.streak % 3 === 0;
+  if (bonus) meta.cos.gold += 1;
+  saveMeta(meta);
+  return { normal: 1, gold: bonus ? 1 : 0, streak: meta.daily.streak };
+}

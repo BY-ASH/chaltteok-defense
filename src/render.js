@@ -14,7 +14,7 @@ import { stageMaxLevel } from './stage.js';
 import { themeOf, themeIndex, buildTile } from './themes.js';
 import { drawProps, drawAmbient, drawTitleScene } from './decor.js';
 import { drawCardIcon, cardColor } from './icons.js';
-import { totalGearLevels, skinOpen, dishOpen, DISHES, starsOf, totalStars, pointsLeft } from './meta.js';
+import { totalGearLevels, skinOpen, dishOpen, DISHES, starsOf, totalStars, pointsLeft, dailyReady } from './meta.js';
 import { drawGearWear } from './gearWear.js';
 import { drawStars, drawLock, button as uiButton } from './uiKit.js';
 
@@ -41,11 +41,10 @@ export const TITLE_LAYOUT = {
   dish: { x: 112, y: 608, w: 316, h: 58 },
   start: { x: W / 2 - 150, y: 684, w: 300, h: 70 },
   gear: { x: W / 2 - 150, y: 766, w: 300, h: 58 },
-  // 이야기 · 조작법 · 설명서 (시작 화면에서 열려요)
-  story: { x: 28, y: 838, w: 148, h: 54 },
-  quick: { x: 196, y: 838, w: 148, h: 54 },
-  manual: { x: 364, y: 838, w: 148, h: 54 },
+  // 도움말(핵심 5가지 → 이야기·자세한 설명서로 이어져요)
+  help: { x: W / 2 - 150, y: 838, w: 300, h: 54 },
   settings: { x: W - 148, y: 30, w: 120, h: 52 },
+  closet: { x: 28, y: 30, w: 132, h: 52 },
 };
 
 // 플레이 중 일시정지 버튼(오른쪽 위)
@@ -215,7 +214,7 @@ function drawPlayer(ctx, game) {
     blink: eyeBlink(game.time),
     walk: p.moving ? p.walkPhase : 0,
   });
-  if (game.showGear) drawGearWear(ctx, p.x, p.y, p.r * big, game.meta, { squash, lookX: p.lookX });
+  drawGearWear(ctx, p.x, p.y, p.r * big, game.meta, { squash, lookX: p.lookX }, game.showGear);
   ctx.globalAlpha = 1;
 
   // 보호막: 몸을 감싼 연한 파란 막(체력이 가득할 때 회복해서 얻은 것)
@@ -720,6 +719,13 @@ export function drawTitle(ctx, game) {
   text(ctx, '찰떡방위대', W / 2, 168, 62);
   text(ctx, '곰팡이 군단으로부터 떡을 지켜라!', W / 2, 226, 19, TEXT_SOFT);
   uiButton(ctx, L.settings, '설정', '#7fb5e8', 20);
+  uiButton(ctx, L.closet, '꾸미기', '#f29bb8', 20);
+  if (dailyReady(meta) || meta.cos.boxes + meta.cos.gold > 0) { // 받을 것이 있으면 빨간 점
+    ctx.fillStyle = '#ff5a5a';
+    ctx.beginPath();
+    ctx.arc(L.closet.x + L.closet.w - 6, L.closet.y + 4, 9, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // 스킨 고르기(열리지 않은 떡은 이름만 보이고 흑백)
   const skin = SKINS[game.skinIndex];
@@ -728,7 +734,7 @@ export function drawTitle(ctx, game) {
   drawSkinMaybeLocked(ctx, skin, L.preview.x, L.preview.y, L.preview.r, {
     squash, lookX: 0, hurt: false, blink: eyeBlink(game.time), walk: 0,
   }, locked);
-  if (!locked && game.showGear) drawGearWear(ctx, L.preview.x, L.preview.y, L.preview.r, meta, { squash });
+  if (!locked) drawGearWear(ctx, L.preview.x, L.preview.y, L.preview.r, meta, { squash }, game.showGear);
   if (locked) drawLock(ctx, L.preview.x + 56, L.preview.y - 48, 15, '#a4857a');
   arrowButton(ctx, L.prev, -1);
   arrowButton(ctx, L.next, 1);
@@ -769,14 +775,12 @@ export function drawTitle(ctx, game) {
   const pts = pointsLeft(meta);
   uiButton(ctx, L.gear, pts > 0 ? `떡 장비 강화  ★${pts}` : '떡 장비 강화', pts > 0 ? '#f2b84b' : '#d9a86c', 21);
 
-  // 이야기·설명서 버튼
-  uiButton(ctx, L.story, '이야기', '#c3a6ec', 20);
-  uiButton(ctx, L.quick, '조작법', '#8fd6bc', 20);
-  uiButton(ctx, L.manual, '설명서', '#7fb5e8', 20);
+  // 도움말 버튼
+  uiButton(ctx, L.help, '도움말', '#8fd6bc', 21);
   if (meta.cleared > 0) {
     text(ctx, `클리어한 스테이지 ${meta.cleared} / ${CONFIG.stage.count}  ·  모은 별 ★${totalStars(meta)}  ·  장비 ${totalGearLevels(meta)}레벨`, W / 2, 916, 14, '#e8a594');
   } else {
-    text(ctx, '처음이라면 "조작법"을 먼저 눌러 보세요!', W / 2, 916, 15, TEXT_SOFT, 'center', 'normal');
+    text(ctx, '처음이라면 "도움말"을 먼저 눌러 보세요!', W / 2, 916, 15, TEXT_SOFT, 'center', 'normal');
   }
   if (game.toast) {
     ctx.fillStyle = 'rgba(107,79,69,0.92)';

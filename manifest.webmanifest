@@ -1,0 +1,17 @@
+{
+  "name": "찰떡방위대",
+  "short_name": "찰떡방위대",
+  "description": "말랑한 떡이 곰팡이 군단과 맞서는 귀여운 서바이벌 아케이드 게임",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fbeee4",
+  "theme_color": "#f3ded1",
+  "icons": [
+    { "src": "./assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

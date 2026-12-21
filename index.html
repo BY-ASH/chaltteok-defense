@@ -7,6 +7,9 @@
   <meta name="theme-color" content="#f3ded1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png" />
   <title>찰떡방위대</title>
   <!-- 귀여운 한글 폰트(주아체, Google Fonts, SIL Open Font License). 게임에 쓰인 글자만 담은 작은 파일이에요 -->
   <link rel="stylesheet" href="./assets/fonts/jua.css" />
@@ -72,5 +75,11 @@
     <small>찰떡방위대는 세로 화면에서 즐길 수 있어요</small>
   </div>
   <script type="module" src="./src/main.js"></script>
+  <script>
+    // 홈 화면에 설치하고 오프라인에서도 열리게(개발용 ?debug 주소에서는 끔)
+    if ("serviceWorker" in navigator && !location.search.includes("debug")) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+    }
+  </script>
 </body>
 </html>

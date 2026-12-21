@@ -36,10 +36,10 @@ export const GEAR_LAYOUT = {
 };
 
 export const CLEAR_LAYOUT = {
-  next: { x: W / 2 - 160, y: 540, w: 320, h: 72 },
-  retry: { x: W / 2 - 160, y: 624, w: 320, h: 60 },
-  gear: { x: W / 2 - 160, y: 696, w: 320, h: 60 },
-  title: { x: W / 2 - 120, y: 768, w: 240, h: 56 },
+  next: { x: W / 2 - 160, y: 566, w: 320, h: 70 },
+  retry: { x: W / 2 - 160, y: 646, w: 320, h: 58 },
+  gear: { x: W / 2 - 160, y: 714, w: 320, h: 58 },
+  title: { x: W / 2 - 120, y: 782, w: 240, h: 54 },
 };
 
 // 장비 그림(모자·저고리·바지·꽃신·떡메): 둥근 도형만으로
@@ -149,7 +149,7 @@ export function drawGear(ctx, game) {
   const skin = SKINS[game.skinIndex];
   const sq = 1 - 0.04 * Math.sin(game.time * 3);
   skin.draw(ctx, 62, 100, 30, { squash: sq, lookX: 0, hurt: false, blink: false, walk: 0 });
-  if (game.showGear) drawGearWear(ctx, 62, 100, 30, meta, { squash: sq });
+  drawGearWear(ctx, 62, 100, 30, meta, { squash: sq }, game.showGear);
 
   // 포인트 알약 + 전체 초기화
   ctx.fillStyle = '#fff3cf';
@@ -263,15 +263,19 @@ export function drawClear(ctx, game) {
   } else {
     text(ctx, info.oldStars >= 3 ? '이미 별 3개를 모았어요!' : `이전 기록(★${info.oldStars})보다 별이 늘면 포인트를 더 받아요`, W / 2, 444, 15, TEXT_SOFT, 'center', 'normal');
   }
-  let ny = 492;
+  let ny = 490;
+  if (info.boxes) {
+    text(ctx, `떡 상자 +${info.boxes.normal}${info.boxes.gold ? '  ·  황금 상자 +1' : ''}  (시작 화면 '꾸미기'에서 열어요)`, W / 2, ny, 15, '#d9785f');
+    ny += 23;
+  }
   for (const line of info.unlocks) {
     text(ctx, line, W / 2, ny, 16, '#e07a5f');
-    ny += 24;
+    ny += 23;
   }
 
   if (!info.ending) button(ctx, CLEAR_LAYOUT.next, `다음 스테이지 ${info.stage + 1}`);
   if (info.stars < 3) button(ctx, CLEAR_LAYOUT.retry, `다시 도전 (별 모으기)`, '#8fd6bc', 20);
   button(ctx, CLEAR_LAYOUT.gear, `떡 장비 강화  (포인트 ${pointsLeft(game.meta)})`, '#c3a6ec', 19);
   button(ctx, CLEAR_LAYOUT.title, '타이틀로', '#cbb3a8', 19);
-  text(ctx, `모은 별 ★ ${totalStars(game.meta)} / ${CONFIG.stage.count * 3}`, W / 2, 860, 15, TEXT_SOFT, 'center', 'normal');
+  text(ctx, `모은 별 ★ ${totalStars(game.meta)} / ${CONFIG.stage.count * 3}`, W / 2, 868, 15, TEXT_SOFT, 'center', 'normal');
 }

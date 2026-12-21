@@ -17,13 +17,14 @@ import { rollChoices, rollSkillChoices, rollSpecialChoices, applyUpgrade } from 
 import { updateSkills, useSkill } from './skills/index.js';
 import { current, setStage, miniBossLevels } from './stage.js';
 import {
-  buyGear, sellGear, resetGear, starsFor, starsOf, pointsLeft, isStageOpen, skinOpen, dishOpen, DISHES, totalGearLevels,
+  buyGear, sellGear, resetGear, starsFor, grantClearBoxes, openBox, equipCosmetic, claimDaily, dailyReady, starsOf, pointsLeft, isStageOpen, skinOpen, dishOpen, DISHES, totalGearLevels,
 } from './meta.js';
 import { decadeOf } from './stage.js';
 import { WORLD } from './world.js';
 import { themeIndex } from './themes.js';
 import { STAGES_LAYOUT, drawStageSelect } from './stageUi.js';
 import { SETTINGS_LAYOUT, drawSettings } from './settingsUi.js';
+import { CLOSET_LAYOUT, drawCloset } from './closetUi.js';
 import { haptics, setVibOn, vibSupported, vibrate } from './haptics.js';
 import { GEAR_LAYOUT, CLEAR_LAYOUT, drawGear, drawClear } from './gearUi.js';
 import {
@@ -40,6 +41,7 @@ import {
 const { width: MW, height: MH } = CONFIG.map; // 맵(넓은 떡판) 크기
 const { width: VW, height: VH } = CONFIG.view; // 화면(세로 9:16) 크기
 const PERF = CONFIG.performance;
+const DEBUG = new URLSearchParams(location.search).has('debug'); // 개발용 기능은 주소 끝에 ?debug 를 붙여야 켜져요
 const PAGES = CONFIG.stage.count / CONFIG.stage.blockSize; // 스테이지 고르기 화면 쪽 수
 
 // ---------------- 캔버스 준비(세로 9:16 비율 유지 + 선명하게) ----------------
@@ -80,7 +82,7 @@ const input = new Input(canvas);
 
 // ---------------- 게임 상태 ----------------
 const game = {
-  state: 'title', // title | stages | settings | play | levelup | paused | clear | gear | gameover
+  state: 'title', // title | stages | settings | closet | play | levelup | paused | clear | gear | gameover
   time: 0, // 프로그램이 켜진 뒤 흐른 시간(애니메이션용)
   runTime: 0, // 이번 판에서 살아남은 시간(난이도·기록용)
   level: 1, // 경험치 레벨
@@ -107,6 +109,7 @@ const game = {
   clearInfo: null, // 클리어 화면에 보여줄 내용
   gearFrom: 'title', // 장비 화면에서 돌아갈 곳
   gearFlash: null,
+  unbox: null, // 떡 상자를 여는 중 { item, isNew, gold, t0 }
   stagePage: 0, // 스테이지 고르기 화면에서 보고 있는 쪽(10스테이지씩)
   settingsFrom: 'title', // 설정 화면에서 돌아갈 곳
   toast: null, // 잠깐 뜨는 안내 { text, t }
@@ -254,6 +257,8 @@ function updateGuide() {
   const closeBtn = multi ? GUIDE_LAYOUT.close : { ...GUIDE_LAYOUT.close, x: (CONFIG.view.width - GUIDE_LAYOUT.close.w) / 2 };
   for (const c of input.clicks) {
     if (hitRect(c, closeBtn)) close = true;
+    else if (g.kind === 'quick' && hitRect(c, GUIDE_LAYOUT.prev)) game.guide = { kind: 'story', page: 0 };
+    else if (g.kind === 'quick' && hitRect(c, GUIDE_LAYOUT.next)) game.guide = { kind: 'manual', page: 0 };
     else if (multi && hitRect(c, GUIDE_LAYOUT.prev)) g.page = Math.max(0, g.page - 1);
     else if (multi && hitRect(c, GUIDE_LAYOUT.next)) g.page = Math.min(last, g.page + 1);
   }
@@ -274,7 +279,7 @@ function updateMusic() {
   if (s === 'gameover') setMusic(null);
   else if (s === 'play' || s === 'levelup' || s === 'paused') {
     setMusic(game.boss && game.boss.alive ? 'boss' : stageTrack(game.stage), s !== 'play'); // 보스가 있으면 보스곡, 아니면 배경 테마별 곡
-  } else setMusic('main', s === 'gear' || s === 'clear' || s === 'settings' || s === 'stages');
+  } else setMusic('main', s === 'gear' || s === 'clear' || s === 'settings' || s === 'stages' || s === 'closet');
 }
 
 function updateTitle() {
@@ -298,11 +303,10 @@ function updateTitle() {
     else if (hitCircle(c, TITLE_LAYOUT.dishNext)) changeDish(1);
     else if (hitRect(c, TITLE_LAYOUT.dish)) changeDish(1);
     else if (hitRect(c, TITLE_LAYOUT.settings)) openSettings('title');
+    else if (hitRect(c, TITLE_LAYOUT.closet)) openCloset();
     else if (hitRect(c, TITLE_LAYOUT.gear)) openGear('title');
     else if (hitRect(c, TITLE_LAYOUT.start)) start = true;
-    else if (hitRect(c, TITLE_LAYOUT.story)) game.guide = { kind: 'story', page: 0 };
-    else if (hitRect(c, TITLE_LAYOUT.quick)) game.guide = { kind: 'quick', page: 0 };
-    else if (hitRect(c, TITLE_LAYOUT.manual)) game.guide = { kind: 'manual', page: 0 };
+    else if (hitRect(c, TITLE_LAYOUT.help)) game.guide = { kind: 'quick', page: 0 };
   }
   if (game.guide || game.state !== 'title') return; // 방금 다른 화면을 열었으면 이번 프레임엔 시작하지 않아요
   if (start) {
@@ -338,6 +342,49 @@ function updateStages() {
           game.stage = n;
           back = true;
         }
+      }
+    }
+  }
+  if (back) {
+    input.cancelPointer();
+    game.state = 'title';
+  }
+}
+
+function openCloset() {
+  game.unbox = null;
+  game.state = 'closet';
+  input.cancelPointer();
+}
+
+// 꾸미기 화면: 오늘의 시루 받기, 상자 열기, 꾸미기 입기/벗기
+function updateCloset() {
+  if (game.unbox) { // 상자 연출 중: 충분히 보여 준 뒤 누르면 닫혀요
+    if (game.time - game.unbox.t0 > 1.5 && (input.clicks.length || input.wasPressed('Enter', 'Escape', 'Space'))) game.unbox = null;
+    return;
+  }
+  let back = input.wasPressed('Escape');
+  for (const c of input.clicks) {
+    if (hitRect(c, CLOSET_LAYOUT.back)) back = true;
+    else if (hitRect(c, CLOSET_LAYOUT.dailyBtn)) {
+      const r = claimDaily(game.meta);
+      if (r) {
+        sfx('card');
+        vibrate(40);
+        say(`떡 상자를 받았어요!${r.gold ? ' (연속 접속 보너스로 황금 상자도!)' : ''}`, 3);
+      } else say('오늘은 이미 받았어요. 내일 또 만나요!');
+    } else if (hitRect(c, CLOSET_LAYOUT.box) || hitRect(c, CLOSET_LAYOUT.gold)) {
+      const gold = hitRect(c, CLOSET_LAYOUT.gold);
+      const r = openBox(game.meta, gold);
+      if (!r) say(gold ? '황금 상자가 없어요. 별 3개로 클리어하면 받아요' : '떡 상자가 없어요. 스테이지를 클리어하면 받아요');
+      else {
+        game.unbox = { ...r, t0: game.time };
+        sfx('levelup');
+        vibrate([40, 40, 80]);
+      }
+    } else {
+      for (const cell of CLOSET_LAYOUT.cells) {
+        if (hitRect(c, cell) && equipCosmetic(game.meta, cell.id)) sfx('click');
       }
     }
   }
@@ -454,8 +501,8 @@ function updatePlay(dt) {
     game.state = 'paused';
     return;
   }
-  // 성능 시험: F2 로 곰팡이 100마리
-  if (CONFIG.debug.stressKey && input.wasPressed('F2')) {
+  // 성능 시험(주소 끝에 ?debug 를 붙였을 때만): F2 로 적 100마리
+  if (DEBUG && input.wasPressed('F2')) {
     for (let i = 0; i < 100; i++) spawnEnemy(game, i % 3 === 0 ? 'spore' : 'blob');
   }
 
@@ -539,6 +586,7 @@ function finishStage() {
   const before = pointsLeft(m);
   const openedBefore = m.cleared;
   if (stars > oldStars) m.stars[stage] = stars;
+  const boxes = grantClearBoxes(m, stars); // 클리어하면 떡 상자(별 3개면 황금 상자도)
   m.cleared = Math.max(m.cleared, stage);
   const gained = pointsLeft(m) - before;
   const ending = stage >= CONFIG.stage.count;
@@ -552,7 +600,7 @@ function finishStage() {
   for (const dish of DISHES) if (dish.unlock > openedBefore && dish.unlock <= m.cleared) unlocks.push(`새 요리가 열렸어요: ${dish.name}!`);
   game.clearInfo = {
     stage, stars, oldStars, gained, ending, level: game.level, time: game.runTime, kills: game.kills, hits: game.hits,
-    parTime: CONFIG.stage.parTime[d], parHits: CONFIG.stage.parHits[d], unlocks, t0: game.time,
+    parTime: CONFIG.stage.parTime[d], parHits: CONFIG.stage.parHits[d], unlocks, boxes, t0: game.time,
   };
   endTutorial();
   sfx('levelup');
@@ -816,6 +864,7 @@ function frame(now) {
     case 'clear': updateClear(); break;
     case 'stages': updateStages(); break;
     case 'settings': updateSettings(); break;
+    case 'closet': updateCloset(); break;
     case 'gear': updateGear(dt); break;
     case 'gameover': updateGameOver(); break;
     default: break;
@@ -830,6 +879,7 @@ function frame(now) {
   else if (game.state === 'gear') drawGear(ctx, game);
   else if (game.state === 'stages') drawStageSelect(ctx, game);
   else if (game.state === 'settings') drawSettings(ctx, game);
+  else if (game.state === 'closet') drawCloset(ctx, game);
   else {
     drawGame(ctx, game);
     if (game.state === 'clear') drawClear(ctx, game);
@@ -841,7 +891,9 @@ function frame(now) {
 
 requestAnimationFrame(frame);
 
-// 개발 중 확인용(브라우저 콘솔에서 game 으로 상태를 볼 수 있어요)
-window.game = game;
-// 개발 중 시험용: 화면 없이 게임 규칙만 한 걸음씩 돌려 볼 수 있어요(예: __dbg.step(1/60))
-window.__dbg = { startRun, step: (dt) => updatePlay(dt), chooseCard, levelUpStep: (dt) => updateLevelUp(dt), finishStage };
+// 개발 중 확인용: 주소 끝에 ?debug 를 붙이면 콘솔에서 game 으로 상태를 볼 수 있고,
+// 화면 없이 게임 규칙만 한 걸음씩 돌려 볼 수도 있어요(예: __dbg.step(1/60))
+if (DEBUG) {
+  window.game = game;
+  window.__dbg = { startRun, step: (dt) => updatePlay(dt), chooseCard, levelUpStep: (dt) => updateLevelUp(dt), finishStage };
+}
