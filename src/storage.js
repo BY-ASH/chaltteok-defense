@@ -75,3 +75,28 @@ export function loadSfxOn() {
 export function saveSfxOn(on) {
   write(KEY_SFX, on ? '1' : '0');
 }
+
+// ---------------- 진행 상황(클리어한 스테이지·포인트·장비 레벨) ----------------
+//  JSON 하나로 저장해요: { cleared: 가장 높이 클리어한 스테이지, points: 남은 포인트, gear: { 아이템: 레벨 }, stage: 마지막으로 고른 스테이지 }
+const KEY_META = 'chaltteok.meta';
+
+export function loadMeta() {
+  const base = { cleared: 0, points: 0, gear: {}, stage: 1 };
+  try {
+    const raw = read(KEY_META);
+    if (!raw) return base;
+    const m = JSON.parse(raw);
+    return {
+      cleared: Math.max(0, Math.floor(Number(m.cleared)) || 0),
+      points: Math.max(0, Math.floor(Number(m.points)) || 0),
+      gear: m.gear && typeof m.gear === 'object' ? m.gear : {},
+      stage: Math.max(1, Math.floor(Number(m.stage)) || 1),
+    };
+  } catch {
+    return base; // 저장 내용이 깨져 있어도 게임은 처음부터 시작할 수 있어요
+  }
+}
+
+export function saveMeta(meta) {
+  write(KEY_META, JSON.stringify(meta));
+}

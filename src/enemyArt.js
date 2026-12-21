@@ -4,7 +4,7 @@
 import { CONFIG } from './config.js';
 
 const EYE = '#45344a';
-const FUZZ_COUNT = { spore: 7, blob: 12, lump: 16, boss: 24, swift: 9, splitter: 14 };
+const FUZZ_COUNT = { spore: 7, blob: 12, lump: 16, boss: 24, miniboss: 18, swift: 9, splitter: 14 };
 
 // 상태별 색: 보통 / 맞았을 때(하얗게) / 얼었을 때(하늘색)
 function palette(type, variant) {
@@ -274,6 +274,10 @@ ART.boss = function boss(g, r, pal) {
     g.closePath();
     g.fill();
   }
+};
+
+ART.miniboss = function miniboss(g, r, pal) {
+  ART.boss(g, r, pal);
 };
 
 const cache = new Map();

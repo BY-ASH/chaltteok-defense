@@ -4,6 +4,7 @@ import { CONFIG } from './config.js';
 import { Pool } from './pool.js';
 import { addRing, addText } from './effects.js';
 import { sfx } from './audio.js';
+import { current } from './stage.js';
 
 const X = CONFIG.xp;
 
@@ -15,19 +16,25 @@ export function createGemPool() {
   return new Pool(makeGem, X.maxGems);
 }
 
-// 레벨 N 에서 다음 레벨까지 필요한 경험치
+// 레벨 N 에서 다음 레벨까지 필요한 경험치(스테이지가 올라가면 조금 더 필요해요)
 export function xpNeeded(level) {
-  return Math.round(X.base + X.linear * (level - 1) ** X.power);
+  return Math.round((X.base + X.linear * (level - 1) ** X.power) * current.xpMul);
 }
 
+// 경험치 얻기. 이 스테이지의 상한 레벨에 닿으면 더는 오르지 않아요(스테이지 보스 차례)
 export function addXp(game, amount) {
+  if (game.level >= current.cap) {
+    game.xp = 0;
+    return;
+  }
   game.xp += amount * X.gainMul * (game.player ? game.player.xpMul : 1);
-  while (game.xp >= game.xpNeed) {
+  while (game.xp >= game.xpNeed && game.level < current.cap) {
     game.xp -= game.xpNeed;
     game.level++;
     game.xpNeed = xpNeeded(game.level);
     game.pendingLevelUps++;
   }
+  if (game.level >= current.cap) game.xp = 0;
 }
 
 // 곰팡이가 쓰러진 자리에 구슬 떨구기. 구슬이 너무 많으면 바로 경험치로 넣어요(손해 없음)

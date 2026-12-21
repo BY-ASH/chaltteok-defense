@@ -1,6 +1,7 @@
 // 난이도 공식: 살아남은 시간에 따라 곰팡이가 점점 강해지고 많아져요.
 // 숫자 자체는 config.js 의 difficulty / spawn 항목에서 바꿔요.
 import { CONFIG } from './config.js';
+import { current } from './stage.js';
 
 const S = CONFIG.spawn;
 // 떡의 레벨이 levelStart 를 넘은 만큼(0 이상)
@@ -24,16 +25,16 @@ export function spawnBatch(runTime, level = 1) {
 }
 
 export function enemySpeedMultiplier(runTime, level = 1) {
-  return (1 + S.speedPerStep * (difficulty(runTime) - 1)) * (1 + Math.min(D.speedMaxBonus, D.speedPerLevel * over(level)));
+  return (1 + S.speedPerStep * (difficulty(runTime) - 1)) * (1 + Math.min(D.speedMaxBonus, D.speedPerLevel * over(level))) * current.speedMul;
 }
 
 export function enemyHpMultiplier(runTime, level = 1) {
-  return (1 + S.hpPerStep * (difficulty(runTime) - 1)) * (1 + D.hpPerLevel * over(level));
+  return (1 + S.hpPerStep * (difficulty(runTime) - 1)) * (1 + D.hpPerLevel * over(level)) * current.hpMul;
 }
 
 // 곰팡이가 주는 피해 배율(레벨에 따라서만 올라가요)
 export function enemyDamageMultiplier(level = 1) {
-  return 1 + Math.min(D.damageMaxBonus, D.damagePerLevel * over(level));
+  return (1 + Math.min(D.damageMaxBonus, D.damagePerLevel * over(level))) * current.dmgMul;
 }
 
 // 생존 시간을 "분:초"로 (예: 75 → "1:15")

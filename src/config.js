@@ -162,18 +162,35 @@ export const CONFIG = {
       weight: 4,
       weightPerStep: 0.4,
     },
-    // 왕곰팡이: 일정 시간마다 나오는 보스(boss 항목 참고). 일반 등장 목록에는 안 나와요(isBoss).
+    // 왕곰팡이(스테이지 보스): 상한 레벨에 나와요(boss 항목 참고). 일반 등장 목록에는 안 나와요(isBoss).
     boss: {
       name: '왕곰팡이',
       isBoss: true,
       behavior: 'chase',
       radius: 62,
       speed: 46,
-      hp: 700,
+      hp: 1500,
       damage: 24,
       color: '#b99edf',
       shade: '#9a7fc4',
       spot: '#8566b5',
+      startTime: 999999,
+      xp: 0,
+      weight: 0,
+      weightPerStep: 0,
+    },
+    // 작은 왕곰팡이: 레벨 10, 20, … 에 나오는 중간 보스(쓰러뜨리면 특수 강화 카드)
+    miniboss: {
+      name: '작은 왕곰팡이',
+      isBoss: true,
+      behavior: 'chase',
+      radius: 42,
+      speed: 54,
+      hp: 420,
+      damage: 16,
+      color: '#8fd0c8',
+      shade: '#6fb5ac',
+      spot: '#5fa098',
       startTime: 999999,
       xp: 0,
       weight: 0,
@@ -244,6 +261,28 @@ export const CONFIG = {
     intervalPerLevel: 0.02, // 레벨당 등장 간격 단축
   },
 
+  // ---------------- 스테이지(한 판 = 스테이지 N, 레벨 1부터 상한까지) ----------------
+  //  스테이지는 100개. 구간마다 레벨 상한이 달라요. 상한 레벨에 도달하면 스테이지 보스가 나오고,
+  //  보스를 쓰러뜨리면 스테이지 클리어(처음 클리어하면 포인트 지급).
+  //  상한 레벨이 되기 전이라도 timeLimit 초가 지나면 스테이지 보스가 강제로 나와요.
+  //  레벨 10, 20, … 마다 작은 왕곰팡이가 나오고, 쓰러뜨리면 '특수 강화 카드'를 줘요.
+  stage: {
+    count: 100,
+    // upTo: 이 스테이지까지, maxLevel: 레벨 상한, xpMul: [구간 처음, 구간 끝] 스테이지의 필요 경험치 배율(걸리는 시간 조절)
+    tiers: [
+      { upTo: 30, maxLevel: 30, xpMul: [0.3, 0.45] },
+      { upTo: 70, maxLevel: 50, xpMul: [0.27, 0.55] },
+      { upTo: 100, maxLevel: 100, xpMul: [0.25, 0.38] },
+    ],
+    timeLimit: 600, // 10분(초)
+    miniBossEvery: 10, // 이 레벨마다 작은 왕곰팡이
+    // 스테이지가 올라갈 때마다 곰팡이가 강해지는 정도(스테이지 1은 ×1)
+    hpPerStage: 0.04,
+    speedPerStage: 0.003,
+    damagePerStage: 0.012,
+    pointsPerClear: 5, // 처음 클리어할 때 받는 포인트
+  },
+
   // ---------------- 적 등장 규칙 ----------------
   //  아래 '단계'는 difficulty.stepSeconds 마다 1씩 올라가는 값이에요.
   spawn: {
@@ -261,18 +300,22 @@ export const CONFIG = {
   },
 
   // ---------------- 보스(왕곰팡이) ----------------
-  //  생존 시간이 firstTime 이 되면 등장하고, 처치하면 interval 초 뒤에 더 강한 다음 보스가 나와요.
+  //  작은 왕곰팡이: 레벨 10마다 / 스테이지 보스(왕곰팡이): 상한 레벨(또는 10분)에 등장. 체력 수치는 enemies.miniboss / enemies.boss.
   boss: {
-    firstTime: 100, // 첫 등장(생존 초)
-    interval: 100, // 처치한 뒤 다음 보스까지 시간
-    hpPerBoss: 0.7, // 보스가 나올 때마다 체력 +70%
+    hpPerMini: 0.12, // 작은 왕곰팡이가 한 스테이지에서 나올 때마다 체력 +12%
     bannerTime: 3, // 등장·처치 안내 글자 시간
     spawnSlow: 1.6, // 보스가 있는 동안 일반 곰팡이 등장 간격 배율(1보다 크면 덜 나옴)
     bombFraction: 0.12, // 폭탄 아이템이 깎는 보스 체력 비율(한 방에 안 죽게)
-    summon: { every: 6, count: 4, type: 'blob' }, // 졸개 소환
-    charge: { every: 9, telegraph: 1.0, duration: 0.7, speed: 420 }, // 돌진(먼저 빨간 경고가 떠요)
-    rewardGems: 8, // 처치 보상 구슬 수
-    rewardGemValue: 10, // 구슬 하나의 경험치(보스 번호가 오를수록 +50%씩)
+    summon: { every: 6, count: 4, type: 'blob' }, // 스테이지 보스 졸개 소환
+    charge: { every: 9, telegraph: 1.0, duration: 0.7, speed: 420 }, // 스테이지 보스 돌진(먼저 빨간 경고가 떠요)
+    mini: {
+      summon: { every: 9, count: 2, type: 'blob' },
+      charge: { every: 11, telegraph: 1.0, duration: 0.6, speed: 360 },
+      rewardGems: 5,
+      rewardGemValue: 8,
+    },
+    rewardGems: 8, // 스테이지 보스 처치 보상 구슬 수
+    rewardGemValue: 10, // 구슬 하나의 경험치
     healDrop: true, // 처치하면 회복 아이템을 떨굼
   },
 
@@ -389,6 +432,17 @@ export const CONFIG = {
       xpbag: { kind: '보너스', name: '떡고물 한 아름', text: '경험치 {v}% 즉시 획득', values: [40, 60, 100] },
       barrier: { kind: '보너스', name: '든든 방패', text: '보호막 최대 체력의 {v}%', values: [20, 30, 50] },
     },
+    // 작은 왕곰팡이를 쓰러뜨리면 3장 중 1장을 고르는 '특수 강화 카드'(일반 카드보다 훨씬 세요)
+    specials: {
+      hp: { name: '든든 떡피', text: '최대 체력 +{v} · 체력 가득 회복', value: 60 },
+      atk: { name: '불꽃 고명', text: '모든 무기 공격력 +{v}%', value: 35 },
+      spd: { name: '번개 손', text: '모든 무기 공격 속도 +{v}%', value: 30 },
+      weapon: { name: '무기 대각성', text: '가진 무기를 전부 +{v}레벨', value: 1 },
+      skill: { name: '스킬 폭발', text: '스킬 쿨타임 즉시 초기화 · 스킬 가속 +{v}%', value: 20 },
+      guard: { name: '황금 방패', text: '받는 피해 -{v}% · 보호막 가득', value: 10 },
+      xp: { name: '떡고물 폭탄', text: '경험치 {v}% 즉시 획득', value: 70 },
+    },
+    luckBonus: [0, 0.3, 0.1], // 영구 능력치 '행운' 1레벨마다 [일반, 희귀, 영웅] 확률 가중치에 더해지는 값
     rarities: [
       { id: 'common', name: '일반', weight: 70, color: '#a4857a' },
       { id: 'rare', name: '희귀', weight: 25, color: '#5fa8e0' },
@@ -411,11 +465,38 @@ export const CONFIG = {
       // --- 생존 ---
       regen: { kind: '생존', name: '말랑 숨결', text: '체력이 초당 {v} 회복', values: [0.4, 0.7, 1.2], maxLevel: 8 },
       dodge: { kind: '생존', name: '날쌘 몸놀림', text: '맞은 뒤 무적 시간 +{v}%', values: [10, 18, 30], maxLevel: 6 },
+      // --- 전투 보조(새로 추가) ---
+      killheal: { kind: '생존', name: '떡즙', text: '곰팡이를 잡을 때마다 체력 {v} 회복', values: [0.15, 0.25, 0.45], maxLevel: 8 },
+      critdmg: { kind: '능력', name: '치명 강타', text: '치명타 피해 +{v}%(기본 2배)', values: [20, 35, 60], maxLevel: 8 },
+      shieldregen: { kind: '생존', name: '말랑 방패', text: '보호막이 5초에 최대 체력 {v}%씩 차올라요', values: [2, 3, 5], maxLevel: 5 },
+      bossbane: { kind: '능력', name: '곰팡이 사냥꾼', text: '보스·큰 곰팡이에게 피해 +{v}%', values: [10, 18, 30], maxLevel: 8 },
+      itemrate: { kind: '간식', name: '간식 상자', text: '아이템이 {v}% 더 자주 나와요', values: [8, 14, 24], maxLevel: 6 },
       // --- 성장 ---
       gain: { kind: '성장', name: '떡고물 주머니', text: '얻는 경험치 +{v}%', values: [8, 14, 24], maxLevel: 10 },
       // --- 간식(반복해서 고를 수 있음) ---
       heal: { kind: '간식', name: '말랑 간식', text: '체력 {v}% 회복', values: [25, 40, 70], maxLevel: 99 },
     },
+  },
+
+  // ---------------- 영구 능력치(스탯 5 + 장비 5, 모든 스테이지에서 공유) ----------------
+  //  스테이지를 처음 클리어하면 포인트를 받고, '떡 장비' 화면에서 포인트 1개로 한 칸을 1레벨 올려요.
+  //  per: 레벨 1당 오르는 값. 새 스테이지를 시작할 때마다 강화 카드·스킬은 초기화되지만 이건 그대로예요.
+  //  효과를 바꾸려면 per 와 text 만 고치면 돼요(적용은 meta.js applyGear).
+  meta: {
+    maxLevel: 50,
+    cost: 1, // 한 번 올릴 때 드는 포인트
+    items: [
+      { id: 'str', group: 'stat', name: '힘', glyph: '힘', color: '#ff9fa8', per: 1.5, text: '공격력 +{v}%', unit: '%' },
+      { id: 'agi', group: 'stat', name: '민첩', glyph: '민', color: '#8fd6bc', per: 0.6, text: '이동 속도 +{v}%', unit: '%' },
+      { id: 'vit', group: 'stat', name: '체력', glyph: '체', color: '#ffb4c8', per: 2, text: '최대 체력 +{v}', unit: '' },
+      { id: 'luck', group: 'stat', name: '행운', glyph: '운', color: '#ffe08a', per: 0.4, text: '치명타 +{v}% · 좋은 카드 확률↑', unit: '%' },
+      { id: 'wis', group: 'stat', name: '지혜', glyph: '지', color: '#a8dcf0', per: 1, text: '경험치 +{v}%', unit: '%' },
+      { id: 'hat', group: 'gear', name: '고깔 모자', icon: 'hat', color: '#c3a6ec', per: 1, text: '시작할 때 보호막 최대 체력의 {v}%', unit: '%' },
+      { id: 'shirt', group: 'gear', name: '비단 저고리', icon: 'shirt', color: '#ffb4a2', per: 0.4, text: '받는 피해 -{v}%', unit: '%' },
+      { id: 'pants', group: 'gear', name: '솜바지', icon: 'pants', color: '#9fd48c', per: 0.04, text: '체력이 초당 {v} 회복', unit: '' },
+      { id: 'shoes', group: 'gear', name: '꽃신', icon: 'shoes', color: '#f9bd7d', per: 1.5, text: '획득 범위 +{v}', unit: '' },
+      { id: 'weapon', group: 'gear', name: '떡메 방망이', icon: 'weapon', color: '#c9a27e', per: 1, text: '공격 속도 +{v}%', unit: '%' },
+    ],
   },
 
   // ---------------- 소리(직접 합성한 음악·효과음: 저작권 걱정 없음) ----------------

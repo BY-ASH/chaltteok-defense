@@ -18,6 +18,8 @@ function def(id) {
 }
 const WEAPON_PREFIX = 'weapon:';
 const SKILL_PREFIX = 'skill:';
+const SPECIAL_PREFIX = 'special:';
+const SPECIAL_IDS = Object.keys(U.specials);
 
 export function isWeaponCard(id) {
   return id.startsWith(WEAPON_PREFIX);
@@ -25,6 +27,24 @@ export function isWeaponCard(id) {
 
 export function isSkillCard(id) {
   return id.startsWith(SKILL_PREFIX);
+}
+
+export function isSpecialCard(id) {
+  return id.startsWith(SPECIAL_PREFIX);
+}
+
+// 작은 왕곰팡이 보상: 특수 강화 카드 3장(무작위)
+export function rollSpecialChoices(out) {
+  out.length = 0;
+  const ids = SPECIAL_IDS.slice();
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  for (const id of ids.slice(0, U.choices)) {
+    out.push({ id: SPECIAL_PREFIX + id, rarity: 2, value: U.specials[id].value, special: true });
+  }
+  return out;
 }
 
 // 스킬 카드 뽑기: 아직 없는 스킬 중에서(특수 카드라 등급 대신 '특수' 표시)
@@ -43,11 +63,12 @@ export function rollSkillChoices(player, out) {
 }
 
 // 등급 뽑기(일반 70 / 희귀 25 / 영웅 5 — config 의 weight 비율)
-function rollRarity() {
-  const total = U.rarities.reduce((s, r) => s + r.weight, 0);
+function rollRarity(luck = 0) {
+  const w = U.rarities.map((r, i) => r.weight + luck * (U.luckBonus[i] || 0));
+  const total = w.reduce((s, x) => s + x, 0);
   let roll = Math.random() * total;
-  for (let i = 0; i < U.rarities.length; i++) {
-    roll -= U.rarities[i].weight;
+  for (let i = 0; i < w.length; i++) {
+    roll -= w[i];
     if (roll <= 0) return i;
   }
   return 0;
@@ -82,7 +103,7 @@ export function rollChoices(player, out, forceWeapon = false) {
   out.length = 0;
   const taken = [];
   for (let n = 0; n < U.choices; n++) {
-    let rarity = rollRarity();
+    let rarity = rollRarity(player.luck);
     const weaponsOnly = forceWeapon && n === 0;
     let pool = candidates(player, rarity, taken, weaponsOnly);
     // 그 등급에 후보가 없으면 한 단계씩 낮춰서 찾기
@@ -100,7 +121,7 @@ export function rollChoices(player, out, forceWeapon = false) {
   for (const id of FALLBACK_IDS) {
     if (out.length >= U.choices) break;
     if (taken.includes(id)) continue;
-    const rarity = rollRarity();
+    const rarity = rollRarity(player.luck);
     taken.push(id);
     out.push({ id, rarity, value: valueOf(id, rarity) });
   }
@@ -114,12 +135,17 @@ export function cardText(card) {
 
 // 강화 이름("떡피", "경단")
 export function upgradeName(id) {
+  if (isSpecialCard(id)) return U.specials[id.slice(SPECIAL_PREFIX.length)].name;
   if (isSkillCard(id)) return CONFIG.skills[id.slice(SKILL_PREFIX.length)].name;
   return isWeaponCard(id) ? CONFIG.weapons[id.slice(WEAPON_PREFIX.length)].name : def(id).name;
 }
 
 // 카드에 그릴 내용: { name, kind, text(큰 글자), sub(작은 글자) }
 export function cardInfo(card, player) {
+  if (isSpecialCard(card.id)) {
+    const d = U.specials[card.id.slice(SPECIAL_PREFIX.length)];
+    return { name: d.name, kind: '특수', text: d.text.replace('{v}', card.value), sub: '작은 왕곰팡이 처치 보상' };
+  }
   if (isSkillCard(card.id)) {
     const sid = card.id.slice(SKILL_PREFIX.length);
     const keyNo = SKILL_IDS.length ? player.skills.length + 1 : 1;
@@ -159,6 +185,10 @@ export function cardInfo(card, player) {
 export function applyUpgrade(game, card) {
   const p = game.player;
   const v = card.value;
+  if (isSpecialCard(card.id)) {
+    applySpecial(game, card.id.slice(SPECIAL_PREFIX.length), v);
+    return;
+  }
   if (isSkillCard(card.id)) {
     giveSkill(p, card.id.slice(SKILL_PREFIX.length));
     p.upgradeLevels[card.id] = 1;
@@ -198,6 +228,21 @@ export function applyUpgrade(game, card) {
     case 'gain':
       p.xpMul += v / 100;
       break;
+    case 'killheal':
+      p.killHeal += v;
+      break;
+    case 'critdmg':
+      p.critMul += v / 100;
+      break;
+    case 'shieldregen':
+      p.shieldRegen += v;
+      break;
+    case 'bossbane':
+      p.bigMul += v / 100;
+      break;
+    case 'itemrate':
+      p.itemMul = Math.max(0.3, p.itemMul - v / 100);
+      break;
     case 'xpbag': // 보너스: 경험치를 한 번에 (레벨업이 이어질 수 있어요)
       addXp(game, (game.xpNeed * v) / 100 / (CONFIG.xp.gainMul * p.xpMul));
       break;
@@ -230,4 +275,38 @@ export function applyUpgrade(game, card) {
       return;
   }
   p.upgradeLevels[card.id] = (p.upgradeLevels[card.id] || 0) + 1;
+}
+
+// 특수 강화 카드 효과(한 번만 적용, 횟수 기록은 안 해요)
+function applySpecial(game, id, v) {
+  const p = game.player;
+  switch (id) {
+    case 'hp':
+      p.maxHp += v;
+      p.hp = p.maxHp;
+      break;
+    case 'atk':
+      p.damageMul += v / 100;
+      break;
+    case 'spd':
+      p.fireRateMul += v / 100;
+      break;
+    case 'weapon':
+      for (const w of p.weaponList.slice()) giveWeapon(p, w.id, v);
+      break;
+    case 'skill':
+      for (const s of p.skills) s.cd = 0;
+      p.skillCdMul += v / 100;
+      break;
+    case 'guard':
+      p.armor = Math.min(0.6, p.armor + v / 100);
+      p.barrier = barrierMax(p);
+      break;
+    case 'xp':
+      addXp(game, (game.xpNeed * v) / 100 / (CONFIG.xp.gainMul * p.xpMul));
+      break;
+    default:
+      break;
+  }
+  addText(game, p.x, p.y - p.r - 14, U.specials[id].name, '#e0a020');
 }

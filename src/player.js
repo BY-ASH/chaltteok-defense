@@ -4,11 +4,12 @@ import { circlesOverlap } from './collision.js';
 import { MAX_ENEMY_RADIUS, damageEnemy } from './enemies.js';
 import { giveStartWeapons } from './weapons/index.js';
 import { sfx } from './audio.js';
+import { applyGear } from './meta.js';
 
 const PCFG = CONFIG.player;
 const { width: W, height: H } = CONFIG.map;
 
-export function createPlayer() {
+export function createPlayer(meta = null) {
   const p = {
     x: W / 2,
     y: H / 2,
@@ -46,7 +47,14 @@ export function createPlayer() {
     weapons: {}, // 가진 무기(이름으로 찾기)
     weaponList: [], // 가진 무기(순서대로 돌리기)
   };
+  p.killHeal = 0; // 곰팡이 한 마리를 잡을 때 회복하는 체력
+  p.critMul = 2; // 치명타 피해 배율
+  p.shieldRegen = 0; // 5초에 최대 체력의 몇 %씩 보호막이 차오르는지
+  p.bigMul = 1; // 보스·큰 곰팡이에게 주는 피해 배율
+  p.itemMul = 1; // 아이템 등장 간격 배율(작을수록 자주)
+  p.luck = 0; // 영구 능력치 '행운' 레벨(좋은 카드 확률)
   giveStartWeapons(p);
+  if (meta) applyGear(p, meta); // 영구 능력치(스탯·장비) 적용
   return p;
 }
 
@@ -147,6 +155,9 @@ export function updatePlayer(game, dt, input) {
   // 시간 줄이기
   p.invincibleTimer = Math.max(0, p.invincibleTimer - dt);
   if (p.regen > 0 && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + p.regen * dt);
+  if (p.shieldRegen > 0 && p.hp > 0) {
+    p.barrier = Math.min(barrierMax(p), p.barrier + ((p.maxHp * p.shieldRegen) / 100 / 5) * dt);
+  }
   p.shieldTimer = Math.max(0, p.shieldTimer - dt);
   p.speedTimer = Math.max(0, p.speedTimer - dt);
   p.rapidTimer = Math.max(0, p.rapidTimer - dt);

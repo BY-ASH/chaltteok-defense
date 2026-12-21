@@ -7,14 +7,17 @@ import { SpatialGrid } from './collision.js';
 import { createCamera, snapCamera, updateCamera } from './camera.js';
 import { createPlayer, updatePlayer, checkPlayerHits } from './player.js';
 import {
-  makeEnemy, updateSpawning, updateEnemies, spawnEnemy,
+  makeEnemy, updateSpawning, updateEnemies, spawnEnemy, clearAllEnemies,
 } from './enemies.js';
 import { makeBullet, updateWeapons, updateBullets } from './weapons/index.js';
 import { updateItems } from './items.js';
 import { updateEffects, addText } from './effects.js';
 import { createGemPool, updateGems, xpNeeded, levelUpEffects } from './xp.js';
-import { rollChoices, rollSkillChoices, applyUpgrade } from './upgrades.js';
+import { rollChoices, rollSkillChoices, rollSpecialChoices, applyUpgrade } from './upgrades.js';
 import { updateSkills, useSkill } from './skills/index.js';
+import { current, setStage, miniBossLevels } from './stage.js';
+import { buyGear } from './meta.js';
+import { GEAR_LAYOUT, CLEAR_LAYOUT, drawGear, drawClear } from './gearUi.js';
 import {
   drawGame, drawTitle, TITLE_LAYOUT, HUD_LAYOUT, PAUSE_LAYOUT, GAMEOVER_LAYOUT, LEVELUP_LAYOUT, SKILL_LAYOUT,
 } from './render.js';
@@ -22,7 +25,7 @@ import { SKINS, skinIndexById } from './skins/index.js';
 import { GUIDE_LAYOUT, GUIDE_PAGES } from './guideUi.js';
 import { audio, setMusic, setMusicOn, setSfxOn, sfx } from './audio.js';
 import {
-  loadBestLevel, saveBestLevel, loadBestTime, saveBestTime, loadSkinId, saveSkinId,
+  loadBestLevel, saveBestLevel, loadBestTime, saveBestTime, loadSkinId, saveSkinId, loadMeta, saveMeta,
 } from './storage.js';
 
 const { width: MW, height: MH } = CONFIG.map; // 맵(넓은 떡판) 크기
@@ -62,7 +65,7 @@ const input = new Input(canvas);
 
 // ---------------- 게임 상태 ----------------
 const game = {
-  state: 'title', // title | play | levelup | paused | gameover
+  state: 'title', // title | play | levelup | paused | clear | gear | gameover
   time: 0, // 프로그램이 켜진 뒤 흐른 시간(애니메이션용)
   runTime: 0, // 이번 판에서 살아남은 시간(난이도·기록용)
   level: 1, // 경험치 레벨
@@ -75,11 +78,22 @@ const game = {
   kills: 0,
   guide: null, // 시작 화면에서 열린 이야기·설명서 { kind: 'story'|'quick'|'manual', page }
   boss: null, // 지금 싸우는 왕곰팡이(없으면 null)
-  bossIndex: 0, // 지금까지 나온 보스 수
+  bossQueue: [], // 나올 차례를 기다리는 보스('mini' | 'stage')
+  miniIndex: 0, // 이번 스테이지에서 나온 작은 왕곰팡이 수
   bossKills: 0, // 처치한 보스 수
-  nextBossTime: CONFIG.boss.firstTime, // 다음 보스가 나오는 생존 시간
+  bossCheckLevel: 1, // 보스 등장 레벨을 여기까지 확인했어요
+  stageBossQueued: false, // 스테이지 보스를 대기열에 넣었는지
+  stageBossSpawned: false,
+  stageCleared: false, // 스테이지 보스를 쓰러뜨렸어요 → 클리어 화면으로
+  pendingSpecial: 0, // 아직 고르지 않은 특수 강화 카드 수
+  cardMode: 'level', // 지금 카드가 레벨업 카드('level')인지 특수 카드('special')인지
+  meta: loadMeta(), // 영구 능력치·클리어 기록·포인트
+  stage: 1, // 지금 도전하는 스테이지
+  clearInfo: null, // 클리어 화면에 보여줄 내용
+  gearFrom: 'title', // 장비 화면에서 돌아갈 곳
+  gearFlash: null,
   banner: null, // 화면 가운데 큰 안내 글자 { text, color, t }
-  player: createPlayer(),
+  player: createPlayer(null),
   enemies: new Pool(makeEnemy, PERF.enemyPoolSize),
   bullets: new Pool(makeBullet, PERF.bulletPoolSize),
   gems: createGemPool(), // 경험치 구슬
@@ -99,8 +113,11 @@ const game = {
   input, // 화면에 조이스틱을 그리기 위해 참조
 };
 
+game.stage = Math.max(1, Math.min(Math.min(CONFIG.stage.count, game.meta.cleared + 1), game.meta.stage));
+
 function startRun() {
-  game.player = createPlayer();
+  setStage(game.stage);
+  game.player = createPlayer(game.meta);
   game.enemies.clear();
   game.bullets.clear();
   game.gems.clear();
@@ -114,9 +131,18 @@ function startRun() {
   game.choices.length = 0;
   game.kills = 0;
   game.boss = null;
-  game.bossIndex = 0;
+  game.bossQueue.length = 0;
+  game.miniIndex = 0;
   game.bossKills = 0;
-  game.nextBossTime = CONFIG.boss.firstTime;
+  game.bossCheckLevel = 1;
+  game.stageBossQueued = false;
+  game.stageBossSpawned = false;
+  game.stageCleared = false;
+  game.pendingSpecial = 0;
+  game.cardMode = 'level';
+  game.clearInfo = null;
+  game.meta.stage = game.stage;
+  saveMeta(game.meta);
   game.banner = null;
   game.newRecord = false;
   game.pausedFrom = null;
@@ -136,6 +162,15 @@ function recordProgress() {
   if (a || b) game.newRecord = true;
   game.best = loadBestLevel();
   game.bestTime = loadBestTime();
+}
+
+// 도전할 수 있는 가장 높은 스테이지(클리어한 다음 스테이지까지)
+function maxStage() {
+  return Math.min(CONFIG.stage.count, game.meta.cleared + 1);
+}
+
+function changeStage(step) {
+  game.stage = Math.max(1, Math.min(maxStage(), game.stage + step));
 }
 
 function changeSkin(step) {
@@ -200,7 +235,7 @@ function updateMusic() {
   if (s === 'gameover') setMusic(null);
   else if (s === 'play' || s === 'levelup' || s === 'paused') {
     setMusic(game.boss && game.boss.alive ? 'boss' : 'main', s !== 'play');
-  } else setMusic('main', false);
+  } else setMusic('main', s === 'gear' || s === 'clear');
 }
 
 function updateTitle() {
@@ -212,16 +247,22 @@ function updateTitle() {
   }
   if (input.wasPressed('ArrowLeft', 'KeyA')) changeSkin(-1);
   if (input.wasPressed('ArrowRight', 'KeyD')) changeSkin(1);
+  if (input.wasPressed('ArrowDown', 'KeyS')) changeStage(-1);
+  if (input.wasPressed('ArrowUp', 'KeyW')) changeStage(1);
   let start = input.wasPressed('Enter', 'NumpadEnter');
   for (const c of input.clicks) {
     if (hitCircle(c, TITLE_LAYOUT.prev)) changeSkin(-1);
     else if (hitCircle(c, TITLE_LAYOUT.next)) changeSkin(1);
+    else if (hitCircle(c, TITLE_LAYOUT.stagePrev)) changeStage(-1);
+    else if (hitCircle(c, TITLE_LAYOUT.stageNext)) changeStage(1);
+    else if (hitRect(c, TITLE_LAYOUT.stageJump)) game.stage = maxStage(); // 가운데를 누르면 가장 높은 스테이지로
+    else if (hitRect(c, TITLE_LAYOUT.gear)) openGear('title');
     else if (hitRect(c, TITLE_LAYOUT.start)) start = true;
     else if (hitRect(c, TITLE_LAYOUT.story)) game.guide = { kind: 'story', page: 0 };
     else if (hitRect(c, TITLE_LAYOUT.quick)) game.guide = { kind: 'quick', page: 0 };
     else if (hitRect(c, TITLE_LAYOUT.manual)) game.guide = { kind: 'manual', page: 0 };
   }
-  if (game.guide) return; // 방금 설명서를 열었으면 이번 프레임엔 시작하지 않아요
+  if (game.guide || game.state === 'gear') return; // 방금 설명서·장비 화면을 열었으면 이번 프레임엔 시작하지 않아요
   if (start) {
     if (input.usingTouch) enterFullscreen();
     startRun();
@@ -278,6 +319,7 @@ function updatePlay(dt) {
   // 특수 스킬: 1·2·3 키(스페이스 = 첫 스킬) 또는 화면 버튼
   handleSkillInput();
   game.runTime += dt;
+  checkStageEvents();
   if (game.banner && (game.banner.t -= dt) <= 0) game.banner = null;
   updatePlayer(game, dt, input);
   updateCamera(game.cam, game.player, dt);
@@ -307,13 +349,71 @@ function updatePlay(dt) {
     return;
   }
 
-  // 경험치가 차서 레벨업했으면 강화 카드 고르기
-  if (game.pendingLevelUps > 0) openLevelUp();
+  // 스테이지 보스를 쓰러뜨렸으면 클리어!
+  if (game.stageCleared) {
+    finishStage();
+    return;
+  }
+
+  // 경험치가 차서 레벨업했으면 강화 카드 고르기(그다음 특수 강화 카드)
+  if (game.pendingLevelUps > 0) openCards('level');
+  else if (game.pendingSpecial > 0) openCards('special');
+}
+
+// 레벨이 오를 때마다 보스 등장 확인: 레벨 10마다 작은 왕곰팡이, 상한 레벨(또는 10분)에 스테이지 보스
+function checkStageEvents() {
+  while (game.bossCheckLevel < game.level) {
+    game.bossCheckLevel++;
+    const lv = game.bossCheckLevel;
+    if (miniBossLevels(current.cap).includes(lv)) game.bossQueue.push('mini');
+    if (lv >= current.cap && !game.stageBossQueued) {
+      game.bossQueue.push('stage');
+      game.stageBossQueued = true;
+    }
+  }
+  if (!game.stageBossQueued && game.runTime >= CONFIG.stage.timeLimit) {
+    game.bossQueue.push('stage');
+    game.stageBossQueued = true;
+    game.banner = { text: '시간이 다 됐어요!', color: '#c0507a', t: CONFIG.boss.bannerTime };
+  }
+}
+
+// 스테이지 클리어: 처음이면 포인트 지급·기록 저장 → 클리어 화면
+function finishStage() {
+  const m = game.meta;
+  const first = game.stage > m.cleared;
+  const gained = first ? CONFIG.stage.pointsPerClear : 0;
+  if (first) {
+    m.cleared = game.stage;
+    m.points += gained;
+  }
+  const ending = game.stage >= CONFIG.stage.count;
+  m.stage = ending ? game.stage : Math.min(CONFIG.stage.count, game.stage + 1);
+  saveMeta(m);
+  recordProgress();
+  clearAllEnemies(game);
+  game.clearInfo = {
+    stage: game.stage, first, gained, ending, level: game.level, time: game.runTime, kills: game.kills,
+  };
+  sfx('levelup');
+  game.state = 'clear';
+  input.cancelPointer();
+}
+
+function openGear(from) {
+  game.gearFrom = from;
+  game.gearFlash = null;
+  game.state = 'gear';
+  input.cancelPointer();
 }
 
 // ---------------- 레벨업 카드 ----------------
-// 이번에 고르는 레벨에 맞는 카드 뽑기(스킬 해금 레벨이면 스킬 카드, 아니면 일반 카드)
+// 이번에 고르는 카드 뽑기: 특수 카드(작은 왕곰팡이 보상) / 스킬 해금 레벨이면 스킬 카드 / 아니면 일반 카드
 function rollForLevel() {
+  if (game.cardMode === 'special') {
+    rollSpecialChoices(game.choices);
+    return;
+  }
   const lv = game.level - game.pendingLevelUps + 1;
   game.resolvingLevel = lv;
   const p = game.player;
@@ -325,9 +425,14 @@ function rollForLevel() {
   }
 }
 
-function openLevelUp() {
-  levelUpEffects(game);
-  recordProgress();
+function openCards(mode) {
+  game.cardMode = mode;
+  if (mode === 'level') {
+    levelUpEffects(game);
+    recordProgress();
+  } else {
+    sfx('levelup');
+  }
   game.choices.length = 0;
   rollForLevel();
   game.levelupTimer = CONFIG.xp.levelUpLockout;
@@ -340,14 +445,16 @@ function chooseCard(index) {
   if (!card) return;
   applyUpgrade(game, card);
   sfx('card');
-  game.pendingLevelUps--;
+  const special = game.cardMode === 'special';
+  if (special) game.pendingSpecial--;
+  else game.pendingLevelUps--;
+  const more = special ? game.pendingSpecial > 0 : game.pendingLevelUps > 0;
   input.cancelPointer();
-  if (game.pendingLevelUps > 0) {
-    game.choices.length = 0;
+  game.choices.length = 0;
+  if (more) {
     rollForLevel();
     game.levelupTimer = CONFIG.xp.levelUpLockout;
   } else {
-    game.choices.length = 0;
     game.state = 'play';
   }
 }
@@ -370,6 +477,53 @@ function updateLevelUp(dt) {
         return;
       }
     }
+  }
+}
+
+// 스테이지 클리어 화면: 다음 스테이지 / 장비 강화 / 타이틀
+function updateClear() {
+  if (input.clicks.length) sfx('click');
+  const info = game.clearInfo;
+  let next = !info.ending && input.wasPressed('Enter', 'NumpadEnter');
+  let toTitle = input.wasPressed('Escape');
+  for (const c of input.clicks) {
+    if (!info.ending && hitRect(c, CLEAR_LAYOUT.next)) next = true;
+    else if (hitRect(c, CLEAR_LAYOUT.gear)) {
+      openGear('clear');
+      return;
+    } else if (hitRect(c, CLEAR_LAYOUT.title)) toTitle = true;
+  }
+  if (next) {
+    game.stage = Math.min(CONFIG.stage.count, info.stage + 1);
+    startRun();
+  } else if (toTitle) {
+    game.stage = Math.min(maxStage(), game.meta.stage);
+    input.cancelPointer();
+    game.state = 'title';
+  }
+}
+
+// 떡 장비 강화 화면: 포인트로 +1
+function updateGear(dt) {
+  if (game.gearFlash) game.gearFlash.t -= dt;
+  let back = input.wasPressed('Escape');
+  for (const c of input.clicks) {
+    if (hitRect(c, GEAR_LAYOUT.back)) {
+      back = true;
+      continue;
+    }
+    for (const row of GEAR_LAYOUT.rows) {
+      if (hitRect(c, row.buy)) {
+        if (buyGear(game.meta, row.id)) {
+          sfx('card');
+          game.gearFlash = { id: row.id, t: 0.35 };
+        } else sfx('click');
+      }
+    }
+  }
+  if (back) {
+    input.cancelPointer();
+    game.state = game.gearFrom === 'clear' ? 'clear' : 'title';
   }
 }
 
@@ -441,6 +595,8 @@ function frame(now) {
     case 'play': updatePlay(dt); break;
     case 'levelup': updateLevelUp(dt); break;
     case 'paused': updatePaused(); break;
+    case 'clear': updateClear(); break;
+    case 'gear': updateGear(dt); break;
     case 'gameover': updateGameOver(); break;
     default: break;
   }
@@ -450,7 +606,11 @@ function frame(now) {
   // 게임 좌표(540×960) → 캔버스 픽셀
   ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
   if (game.state === 'title') drawTitle(ctx, game);
-  else drawGame(ctx, game);
+  else if (game.state === 'gear') drawGear(ctx, game);
+  else {
+    drawGame(ctx, game);
+    if (game.state === 'clear') drawClear(ctx, game);
+  }
 
   input.endFrame();
   requestAnimationFrame(frame);

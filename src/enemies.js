@@ -20,7 +20,7 @@ export const MAX_ENEMY_RADIUS = Math.max(...TYPE_IDS.map((id) => TYPES[id].radiu
 // 풀에서 쓸 빈 적 객체
 export function makeEnemy() {
   return {
-    alive: false, type: 'spore', behavior: 'chase', boss: false, qs: 0,
+    alive: false, type: 'spore', behavior: 'chase', boss: false, mini: false, qs: 0,
     bossState: 'chase', stateT: 0, summonT: 0, chargeT: 0, dirX: 0, dirY: 1, // 보스 전용
     x: 0, y: 0, vx: 0, vy: 0, r: 10,
     hp: 1, maxHp: 1, speed: 0, damage: 0,
@@ -98,8 +98,8 @@ export function spawnEnemy(game, typeId) {
 }
 
 export function updateSpawning(game, dt) {
-  // 보스 등장 시간이 되면 왕곰팡이 등장(한 번에 한 마리)
-  if (!game.boss && game.runTime >= game.nextBossTime) spawnBoss(game);
+  // 대기 중인 보스(작은 왕곰팡이·스테이지 보스)가 있고 지금 보스가 없으면 등장(한 번에 한 마리)
+  if (!game.boss && game.bossQueue.length) spawnBoss(game, game.bossQueue.shift());
 
   game.spawnTimer -= dt;
   if (game.spawnTimer > 0) return;
@@ -113,34 +113,38 @@ function showBanner(game, text, color) {
   game.banner = { text, color, t: BOSS.bannerTime };
 }
 
-// 화면 위쪽 바깥에서 등장. 나올 때마다 체력이 더 많아져요
-export function spawnBoss(game) {
-  const t = TYPES.boss;
+// 화면 위쪽 바깥에서 등장. kind: 'mini'(작은 왕곰팡이) | 'stage'(스테이지 보스)
+export function spawnBoss(game, kind = 'stage') {
+  const mini = kind === 'mini';
+  const t = mini ? TYPES.miniboss : TYPES.boss;
   const e = game.enemies.acquire();
-  e.type = 'boss';
+  e.type = mini ? 'miniboss' : 'boss';
   e.boss = true;
+  e.mini = mini;
   e.behavior = 'chase';
   e.r = t.radius;
   e.x = game.cam.x + 120 + Math.random() * (CONFIG.view.width - 240);
   e.y = Math.max(t.radius, game.cam.y - t.radius - 30);
   e.vx = e.vy = 0;
   e.speed = t.speed;
-  e.maxHp = e.hp = t.hp * (1 + BOSS.hpPerBoss * game.bossIndex) * enemyHpMultiplier(0, game.level);
+  const grow = mini ? 1 + BOSS.hpPerMini * game.miniIndex : 1; // 작은 왕곰팡이는 나올 때마다 조금씩 단단해져요
+  e.maxHp = e.hp = t.hp * grow * enemyHpMultiplier(0, game.level);
   e.damage = t.damage * enemyDamageMultiplier(game.level);
   e.flash = 0;
-  e.orbCD = e.boomCD = e.slowT = e.skillCD = 0;
+  e.orbCD = e.boomCD = e.slowT = e.skillCD = e.stunT = 0;
   e.phase = 0;
   e.entered = true;
   e.bossState = 'chase';
   e.stateT = 0;
-  e.summonT = BOSS.summon.every * 0.6;
-  e.chargeT = BOSS.charge.every * 0.8;
+  const cfg = mini ? BOSS.mini : BOSS;
+  e.summonT = cfg.summon.every * 0.6;
+  e.chargeT = cfg.charge.every * 0.8;
   game.boss = e;
-  game.bossIndex++;
-  game.nextBossTime = Infinity; // 처치할 때까지 다음 보스는 안 나와요
-  showBanner(game, '왕곰팡이 등장!!', '#c0507a');
+  if (mini) game.miniIndex++;
+  else game.stageBossSpawned = true;
+  showBanner(game, mini ? '작은 왕곰팡이 등장!' : '스테이지 보스 등장!!', mini ? '#3f9b8f' : '#c0507a');
   sfx('bossAppear');
-  addRing(game, e.x, e.y, 160, '#b99edf');
+  addRing(game, e.x, e.y, mini ? 120 : 160, t.color);
   return e;
 }
 
@@ -148,6 +152,7 @@ export function spawnBoss(game) {
 function updateBoss(game, e, dt, slow) {
   const p = game.player;
   const half = e.r;
+  const B = e.mini ? BOSS.mini : BOSS; // 작은 왕곰팡이는 소환·돌진이 약해요
   if (e.bossState === 'chase') {
     const dx = p.x - e.x;
     const dy = p.y - e.y;
@@ -157,11 +162,11 @@ function updateBoss(game, e, dt, slow) {
     e.summonT -= dt;
     e.chargeT -= dt;
     if (e.summonT <= 0) {
-      e.summonT = BOSS.summon.every;
-      for (let i = 0; i < BOSS.summon.count; i++) {
-        const m = spawnEnemy(game, BOSS.summon.type);
+      e.summonT = B.summon.every;
+      for (let i = 0; i < B.summon.count; i++) {
+        const m = spawnEnemy(game, B.summon.type);
         if (!m) break;
-        const a = (i / BOSS.summon.count) * Math.PI * 2 + Math.random();
+        const a = (i / B.summon.count) * Math.PI * 2 + Math.random();
         m.x = e.x + Math.cos(a) * (e.r + 16);
         m.y = e.y + Math.sin(a) * (e.r + 16);
       }
@@ -169,7 +174,7 @@ function updateBoss(game, e, dt, slow) {
     }
     if (e.chargeT <= 0) {
       e.bossState = 'telegraph';
-      e.stateT = BOSS.charge.telegraph;
+      e.stateT = B.charge.telegraph;
       sfx('bossWarn');
     }
   } else if (e.bossState === 'telegraph') {
@@ -184,15 +189,15 @@ function updateBoss(game, e, dt, slow) {
     }
     if (e.stateT <= 0) {
       e.bossState = 'charge';
-      e.stateT = BOSS.charge.duration;
+      e.stateT = B.charge.duration;
     }
   } else {
-    e.x += e.dirX * BOSS.charge.speed * dt * slow;
-    e.y += e.dirY * BOSS.charge.speed * dt * slow;
+    e.x += e.dirX * B.charge.speed * dt * slow;
+    e.y += e.dirY * B.charge.speed * dt * slow;
     e.stateT -= dt;
     if (e.stateT <= 0) {
       e.bossState = 'chase';
-      e.chargeT = BOSS.charge.every;
+      e.chargeT = B.charge.every;
     }
   }
   // 맵 밖으로 못 나가게
@@ -200,24 +205,33 @@ function updateBoss(game, e, dt, slow) {
   e.y = Math.max(half, Math.min(CONFIG.map.height - half, e.y));
 }
 
-// 보스를 쓰러뜨렸을 때: 큰 보상
+// 보스를 쓰러뜨렸을 때: 큰 보상.
+//  작은 왕곰팡이 → 특수 강화 카드 / 스테이지 보스 → 스테이지 클리어
 function onBossKilled(game, e) {
-  const n = game.bossIndex; // 이미 +1 된 상태라 '몇 번째 보스'
   game.boss = null;
   game.bossKills++;
-  game.nextBossTime = game.runTime + BOSS.interval;
-  const value = Math.round(BOSS.rewardGemValue * (1 + 0.5 * (n - 1)));
-  for (let i = 0; i < BOSS.rewardGems; i++) {
-    const a = (i / BOSS.rewardGems) * Math.PI * 2;
+  const mini = e.mini;
+  const gems = mini ? BOSS.mini.rewardGems : BOSS.rewardGems;
+  const base = mini ? BOSS.mini.rewardGemValue : BOSS.rewardGemValue;
+  const value = Math.round(base * (1 + 0.04 * game.level));
+  for (let i = 0; i < gems; i++) {
+    const a = (i / gems) * Math.PI * 2;
     spawnGem(game, e.x + Math.cos(a) * 40, e.y + Math.sin(a) * 40, value);
   }
   if (BOSS.healDrop) {
     game.items.push({ type: 'heal', x: e.x, y: e.y, r: CONFIG.items.radius, life: CONFIG.items.lifeTime * 2, age: 0 });
   }
-  addRing(game, e.x, e.y, 220, '#ffcf8a');
-  addText(game, e.x, e.y - e.r, '왕곰팡이 처치!', '#e0a020');
-  showBanner(game, '왕곰팡이를 물리쳤어요!', '#e0a020');
+  addRing(game, e.x, e.y, mini ? 160 : 220, '#ffcf8a');
   sfx('bossDie');
+  if (mini) {
+    game.pendingSpecial++; // 레벨업 카드와 별개로 '특수 강화 카드'를 골라요
+    addText(game, e.x, e.y - e.r, '작은 왕곰팡이 처치!', '#3f9b8f');
+    showBanner(game, '특수 강화 카드를 얻어요!', '#e0a020');
+  } else {
+    game.stageCleared = true; // main.js 가 알아채고 클리어 화면으로 가요
+    addText(game, e.x, e.y - e.r, '스테이지 보스 처치!', '#e0a020');
+    showBanner(game, '스테이지 클리어!', '#e0a020');
+  }
 }
 
 const nearby = [];
@@ -302,9 +316,10 @@ export function updateEnemies(game, dt) {
 // 적에게 피해 주기. 쓰러뜨리면 true
 export function damageEnemy(game, e, amount) {
   if (!e.alive) return false;
-  const crit = game.player ? game.player.crit : 0;
-  if (crit > 0 && Math.random() < crit) { // 치명타: 피해 2배
-    amount *= 2;
+  const pl = game.player;
+  if (pl) {
+    if (pl.crit > 0 && Math.random() < pl.crit) amount *= pl.critMul; // 치명타(기본 2배)
+    if (pl.bigMul !== 1 && (e.boss || e.r >= 18)) amount *= pl.bigMul; // 곰팡이 사냥꾼
   }
   e.hp -= amount;
   e.flash = 0.08;
@@ -325,6 +340,8 @@ export function killEnemy(game, e) {
     return;
   }
   spawnGem(game, e.x, e.y, TYPES[e.type].xp); // 경험치 구슬 떨구기
+  const kp = game.player;
+  if (kp.killHeal > 0 && kp.hp > 0) kp.hp = Math.min(kp.maxHp, kp.hp + kp.killHeal);
   const split = TYPES[e.type].split;
   if (split) { // 분열 곰팡이: 작은 곰팡이로 갈라져요
     for (let i = 0; i < split.count; i++) {

@@ -44,7 +44,7 @@ export function updateItems(game, dt) {
   // 등장
   game.itemTimer -= dt;
   if (game.itemTimer <= 0) {
-    game.itemTimer = ICFG.spawnInterval;
+    game.itemTimer = ICFG.spawnInterval * game.player.itemMul;
     if (game.items.length < ICFG.maxOnMap) spawnItem(game);
   }
 

@@ -10,6 +10,8 @@ import { drawGuide } from './guideUi.js';
 import { audio } from './audio.js';
 import { drawEnemy } from './enemyArt.js';
 import { inView } from './camera.js';
+import { stageMaxLevel } from './stage.js';
+import { totalGearLevels } from './meta.js';
 
 // W, H = 화면(세로 9:16) 크기. 버튼·HUD는 화면 좌표, 떡·곰팡이는 맵 좌표(카메라만큼 옮겨 그림)
 const { width: W, height: H } = CONFIG.view;
@@ -21,14 +23,19 @@ const TEXT_SOFT = '#a4857a';
 // ---------------- 버튼 위치(화면 좌표, main.js 에서 클릭 판정에 씀) ----------------
 //  모바일 엄지로 누르기 편하게 버튼 높이는 64px 이상, 버튼 사이는 넉넉히 띄웠어요.
 export const TITLE_LAYOUT = {
-  preview: { x: W / 2, y: 440, r: 64 },
-  prev: { x: W / 2 - 170, y: 440, r: 36 },
-  next: { x: W / 2 + 170, y: 440, r: 36 },
-  start: { x: W / 2 - 150, y: 640, w: 300, h: 76 },
+  preview: { x: W / 2, y: 350, r: 64 },
+  prev: { x: W / 2 - 170, y: 350, r: 36 },
+  next: { x: W / 2 + 170, y: 350, r: 36 },
+  // 스테이지 고르기(◀ 숫자 ▶): 가운데를 누르면 도전할 수 있는 가장 높은 스테이지로
+  stagePrev: { x: 120, y: 548, r: 32 },
+  stageNext: { x: W - 120, y: 548, r: 32 },
+  stageJump: { x: 170, y: 508, w: 200, h: 80 },
+  start: { x: W / 2 - 150, y: 614, w: 300, h: 76 },
+  gear: { x: W / 2 - 150, y: 708, w: 300, h: 64 },
   // 이야기 · 조작법 · 설명서 (시작 화면에서 열려요)
-  story: { x: 28, y: 740, w: 148, h: 64 },
-  quick: { x: 196, y: 740, w: 148, h: 64 },
-  manual: { x: 364, y: 740, w: 148, h: 64 },
+  story: { x: 28, y: 794, w: 148, h: 60 },
+  quick: { x: 196, y: 794, w: 148, h: 60 },
+  manual: { x: 364, y: 794, w: 148, h: 60 },
   // 소리 켜기/끄기(위쪽)
   music: { x: 28, y: 40, w: 236, h: 58 },
   sfx: { x: 276, y: 40, w: 236, h: 58 },
@@ -491,7 +498,7 @@ function drawHud(ctx, game) {
     text(ctx, `보호막 ${Math.ceil(p.barrier)}`, 258, 63, 12, '#5fa8e0', 'left');
   }
   text(ctx, `처치 ${game.kills}`, W - 88, 36, 18, TEXT, 'right');
-  text(ctx, `생존 ${formatTime(game.runTime)}`, W - 88, 58, 15, TEXT_SOFT, 'right');
+  text(ctx, `스테이지 ${game.stage} · ${formatTime(game.runTime)}`, W - 88, 58, 14, TEXT_SOFT, 'right');
 
   const pb = HUD_LAYOUT.pause;
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
@@ -506,7 +513,8 @@ function drawHud(ctx, game) {
 
   // 2줄: 레벨 + 경험치 바
   text(ctx, `Lv ${game.level}`, 20, 90, 22, TEXT, 'left');
-  roundBar(ctx, 98, 84, W - 118, 12, game.xp / game.xpNeed, 'rgba(255,255,255,0.8)', '#a8d8f0');
+  text(ctx, `/ ${stageMaxLevel(game.stage)}`, 92, 92, 13, TEXT_SOFT, 'left');
+  roundBar(ctx, 138, 84, W - 158, 12, game.level >= stageMaxLevel(game.stage) ? 1 : game.xp / game.xpNeed, 'rgba(255,255,255,0.8)', '#a8d8f0');
 
   // 3줄: 지속 중인 버프(아이콘 + 남은 초)
   let n = 0;
@@ -539,8 +547,8 @@ function drawHud(ctx, game) {
   // 보스 체력바(왕곰팡이가 있을 때)
   const boss = game.boss;
   if (boss && boss.alive) {
-    text(ctx, `왕곰팡이 ${game.bossIndex}`, 20, 203, 15, '#8a4a9a', 'left');
-    roundBar(ctx, 20, 214, W - 40, 14, boss.hp / boss.maxHp, 'rgba(255,255,255,0.8)', '#b479d8');
+    text(ctx, boss.mini ? '작은 왕곰팡이' : '스테이지 보스 · 왕곰팡이', 20, 203, 15, boss.mini ? '#3f9b8f' : '#8a4a9a', 'left');
+    roundBar(ctx, 20, 214, W - 40, 14, boss.hp / boss.maxHp, 'rgba(255,255,255,0.8)', boss.mini ? '#6fc4b8' : '#b479d8');
   }
 
   if (CONFIG.debug.showFps) {
@@ -586,8 +594,8 @@ export function drawTitle(ctx, game) {
   drawPlainFloor(ctx);
   const L = TITLE_LAYOUT;
 
-  text(ctx, '찰떡방위대', W / 2, 200, 62);
-  text(ctx, '곰팡이 군단으로부터 떡을 지켜라!', W / 2, 262, 19, TEXT_SOFT);
+  text(ctx, '찰떡방위대', W / 2, 168, 62);
+  text(ctx, '곰팡이 군단으로부터 떡을 지켜라!', W / 2, 226, 19, TEXT_SOFT);
 
   // 스킨 고르기
   const skin = SKINS[game.skinIndex];
@@ -597,20 +605,33 @@ export function drawTitle(ctx, game) {
   });
   arrowButton(ctx, L.prev, -1);
   arrowButton(ctx, L.next, 1);
-  text(ctx, skin.name, W / 2, 548, 24);
-  text(ctx, `${skin.description}  (${game.skinIndex + 1}/${SKINS.length})`, W / 2, 580, 14, TEXT_SOFT, 'center', 'normal');
+  text(ctx, skin.name, W / 2, 448, 24);
+  text(ctx, `${skin.description}  (${game.skinIndex + 1}/${SKINS.length})`, W / 2, 478, 14, TEXT_SOFT, 'center', 'normal');
+
+  // 스테이지 고르기
+  const maxStage = Math.min(CONFIG.stage.count, game.meta.cleared + 1);
+  const done = game.stage <= game.meta.cleared;
+  text(ctx, `스테이지 ${game.stage}`, W / 2, 536, 32, '#e07a5f');
+  text(ctx, `${done ? '클리어함 ★' : '새 도전!'}  ·  레벨 ${stageMaxLevel(game.stage)}까지`, W / 2, 570, 14, TEXT_SOFT, 'center', 'normal');
+  ctx.globalAlpha = game.stage > 1 ? 1 : 0.35;
+  arrowButton(ctx, L.stagePrev, -1);
+  ctx.globalAlpha = game.stage < maxStage ? 1 : 0.35;
+  arrowButton(ctx, L.stageNext, 1);
+  ctx.globalAlpha = 1;
 
   const touch = game.input?.usingTouch;
   button(ctx, L.start, touch ? '시작하기' : 'Enter  시작');
+  const pts = game.meta.points;
+  button(ctx, L.gear, pts > 0 ? `떡 장비 강화  ★${pts}` : '떡 장비 강화', pts > 0 ? '#f2b84b' : '#d9a86c', 21);
   audioButtons(ctx, L);
 
   // 이야기·설명서 버튼
   button(ctx, L.story, '이야기', '#c3a6ec');
   button(ctx, L.quick, '조작법', '#8fd6bc');
   button(ctx, L.manual, '설명서', '#7fb5e8');
-  text(ctx, '처음이라면 "조작법"을 먼저 눌러 보세요!', W / 2, 840, 16, TEXT_SOFT, 'center', 'normal');
-  if (game.best > 0) {
-    text(ctx, `최고 기록: 레벨 ${game.best}  ·  생존 ${formatTime(game.bestTime)}`, W / 2, 895, 17, '#e8a594');
+  text(ctx, '처음이라면 "조작법"을 먼저 눌러 보세요!', W / 2, 880, 15, TEXT_SOFT, 'center', 'normal');
+  if (game.meta.cleared > 0) {
+    text(ctx, `클리어한 스테이지 ${game.meta.cleared} / ${CONFIG.stage.count}  ·  장비 합계 ${totalGearLevels(game.meta)}레벨`, W / 2, 918, 16, '#e8a594');
   }
 
   if (game.guide) drawGuide(ctx, game);
@@ -665,15 +686,12 @@ export function drawGame(ctx, game) {
     veil(ctx, 0.75);
     text(ctx, '말랑…', W / 2, 220, 40);
     text(ctx, '떡이 쓰러졌어요', W / 2, 270, 36);
-    text(ctx, `생존 ${formatTime(game.runTime)}   ·   레벨 ${game.level}`, W / 2, 350, 22);
+    text(ctx, `스테이지 ${game.stage}   ·   생존 ${formatTime(game.runTime)}   ·   레벨 ${game.level} / ${stageMaxLevel(game.stage)}`, W / 2, 350, 20);
     text(ctx, `곰팡이 처치 ${game.kills}${game.bossKills > 0 ? `  ·  왕곰팡이 ${game.bossKills}` : ''}`, W / 2, 388, 19);
-    if (game.newRecord) {
-      text(ctx, '★ 새 최고 기록! ★', W / 2, 440, 21, '#ff8fab');
-    }
-    text(ctx, `최고 기록: 레벨 ${game.best}  ·  생존 ${formatTime(game.bestTime)}`, W / 2, 478, 15, TEXT_SOFT);
+    text(ctx, '같은 스테이지를 처음부터 다시 도전해요 (장비는 그대로)', W / 2, 450, 15, TEXT_SOFT);
     drawUpgradeSummary(ctx, game, 235);
     button(ctx, GAMEOVER_LAYOUT.retry, touch ? '다시 시작' : 'Enter  다시 시작');
-    button(ctx, GAMEOVER_LAYOUT.title, touch ? '떡 바꾸기' : 'Esc  떡 바꾸기', '#cbb3a8');
+    button(ctx, GAMEOVER_LAYOUT.title, touch ? '타이틀로' : 'Esc  타이틀로', '#cbb3a8');
   }
 }
 
@@ -700,11 +718,14 @@ function drawUpgradeSummary(ctx, game, offset = 0) {
 // 레벨업 화면: 강화 카드 3장
 function drawLevelUp(ctx, game) {
   veil(ctx, 0.72);
-  const skillTime = game.choices[0]?.special;
-  text(ctx, `레벨 ${game.resolvingLevel}!`, W / 2, 150, 52, '#ff8fab');
-  text(ctx, skillTime ? '★ 특수 스킬을 하나 골라 주세요 ★' : '강화 카드를 하나 골라 주세요', W / 2, 205, 18, skillTime ? '#e0a020' : TEXT_SOFT, 'center', skillTime ? 'bold' : 'normal');
-  if (game.pendingLevelUps > 1) {
-    text(ctx, `이어서 레벨업 ${game.pendingLevelUps - 1}번 더!`, W / 2, 235, 14, '#e8a594');
+  const bonus = game.cardMode === 'special';
+  const skillTime = !bonus && game.choices[0]?.special;
+  text(ctx, bonus ? '보스 보상!' : `레벨 ${game.resolvingLevel}!`, W / 2, 150, 52, bonus ? '#3f9b8f' : '#ff8fab');
+  const head = bonus ? '★ 특수 강화 카드를 하나 골라 주세요 ★' : skillTime ? '★ 특수 스킬을 하나 골라 주세요 ★' : '강화 카드를 하나 골라 주세요';
+  text(ctx, head, W / 2, 205, 18, bonus || skillTime ? '#e0a020' : TEXT_SOFT, 'center', bonus || skillTime ? 'bold' : 'normal');
+  const more = bonus ? game.pendingSpecial - 1 : game.pendingLevelUps - 1;
+  if (more > 0) {
+    text(ctx, `이어서 ${bonus ? '보상' : '레벨업'} ${more}번 더!`, W / 2, 235, 14, '#e8a594');
   }
   const rarities = CONFIG.upgrades.rarities;
   const locked = game.levelupTimer > 0;
