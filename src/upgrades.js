@@ -2,13 +2,20 @@
 //  카드는 두 종류예요 — 능력 강화(config.upgrades.list)와 무기 카드(새 무기 얻기 / 무기 레벨 올리기).
 // 숫자는 config.js 의 upgrades · weapons 항목에서 바꿔요.
 import { CONFIG } from './config.js';
-import { healPlayer } from './player.js';
+import { healPlayer, barrierMax } from './player.js';
+import { addXp } from './xp.js';
 import { addText } from './effects.js';
 import { WEAPON_IDS, MAX_WEAPON_LEVEL, giveWeapon, describeWeapon } from './weapons/index.js';
 import { SKILL_IDS, giveSkill, describeSkill } from './skills/index.js';
 
 const U = CONFIG.upgrades;
 const STAT_IDS = Object.keys(U.list);
+const FALLBACK_IDS = Object.keys(U.fallback);
+
+// 강화 정의(일반 강화 또는 보너스 카드)
+function def(id) {
+  return U.list[id] || U.fallback[id];
+}
 const WEAPON_PREFIX = 'weapon:';
 const SKILL_PREFIX = 'skill:';
 
@@ -23,10 +30,14 @@ export function isSkillCard(id) {
 // 스킬 카드 뽑기: 아직 없는 스킬 중에서(특수 카드라 등급 대신 '특수' 표시)
 export function rollSkillChoices(player, out) {
   out.length = 0;
-  for (const id of SKILL_IDS) {
-    if (!player.skills.some((s) => s.id === id)) {
-      out.push({ id: SKILL_PREFIX + id, rarity: 2, value: 1, special: true });
-    }
+  const left = SKILL_IDS.filter((id) => !player.skills.some((s) => s.id === id));
+  // 남은 스킬이 카드 칸 수보다 많으면 무작위로 골라요
+  for (let i = left.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [left[i], left[j]] = [left[j], left[i]];
+  }
+  for (const id of left.slice(0, U.choices)) {
+    out.push({ id: SKILL_PREFIX + id, rarity: 2, value: 1, special: true });
   }
   return out;
 }
@@ -62,7 +73,7 @@ function candidates(player, rarity, taken, weaponsOnly) {
 }
 
 function valueOf(id, rarity) {
-  return isWeaponCard(id) ? U.weaponGain[rarity] : U.list[id].values[rarity];
+  return isWeaponCard(id) ? U.weaponGain[rarity] : def(id).values[rarity];
 }
 
 // 카드 뽑기. 반환: [{ id, rarity, value }, ...] (재사용 배열에 담아요)
@@ -85,18 +96,26 @@ export function rollChoices(player, out, forceWeapon = false) {
     taken.push(id);
     out.push({ id, rarity, value: valueOf(id, rarity) });
   }
+  // 고를 카드가 모자라면(전부 최대치) 보너스 카드로 채워요 → 카드가 0장이 되는 일은 없어요
+  for (const id of FALLBACK_IDS) {
+    if (out.length >= U.choices) break;
+    if (taken.includes(id)) continue;
+    const rarity = rollRarity();
+    taken.push(id);
+    out.push({ id, rarity, value: valueOf(id, rarity) });
+  }
   return out;
 }
 
 // 카드 설명 글자 ("최대 체력 +24")
 export function cardText(card) {
-  return U.list[card.id].text.replace('{v}', card.value);
+  return def(card.id).text.replace('{v}', card.value);
 }
 
 // 강화 이름("떡피", "경단")
 export function upgradeName(id) {
   if (isSkillCard(id)) return CONFIG.skills[id.slice(SKILL_PREFIX.length)].name;
-  return isWeaponCard(id) ? CONFIG.weapons[id.slice(WEAPON_PREFIX.length)].name : U.list[id].name;
+  return isWeaponCard(id) ? CONFIG.weapons[id.slice(WEAPON_PREFIX.length)].name : def(id).name;
 }
 
 // 카드에 그릴 내용: { name, kind, text(큰 글자), sub(작은 글자) }
@@ -129,8 +148,8 @@ export function cardInfo(card, player) {
   }
   const have = player.upgradeLevels[card.id] || 0;
   return {
-    name: U.list[card.id].name,
-    kind: U.list[card.id].kind,
+    name: def(card.id).name,
+    kind: def(card.id).kind,
     text: cardText(card),
     sub: have > 0 ? `현재 Lv ${have} → Lv ${have + 1}` : '처음 얻는 강화',
   };
@@ -159,8 +178,33 @@ export function applyUpgrade(game, card) {
       p.pickupRange += v;
       break;
     case 'chamgireum':
-      p.speed *= 1 + v / 100;
+      p.speed = Math.min(CONFIG.player.speed * 2, p.speed * (1 + v / 100)); // 기본 속도의 2배까지
       break;
+    case 'ssuk':
+      p.armor = Math.min(0.6, p.armor + v / 100);
+      break;
+    case 'kkae':
+      p.crit = Math.min(0.6, p.crit + v / 100);
+      break;
+    case 'skillcd':
+      p.skillCdMul += v / 100;
+      break;
+    case 'regen':
+      p.regen += v;
+      break;
+    case 'dodge':
+      p.invMul += v / 100;
+      break;
+    case 'gain':
+      p.xpMul += v / 100;
+      break;
+    case 'xpbag': // 보너스: 경험치를 한 번에 (레벨업이 이어질 수 있어요)
+      addXp(game, (game.xpNeed * v) / 100 / (CONFIG.xp.gainMul * p.xpMul));
+      break;
+    case 'barrier': { // 보너스: 보호막
+      p.barrier = Math.min(barrierMax(p), p.barrier + (p.maxHp * v) / 100);
+      break;
+    }
     case 'gomyeong':
       p.damageMul += v / 100;
       break;

@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { circlesOverlap } from './collision.js';
 import { damageEnemy } from './enemies.js';
 import { healPlayer } from './player.js';
+import { sfx } from './audio.js';
 import { addRing, addText } from './effects.js';
 
 const ICFG = CONFIG.items;
@@ -74,6 +75,7 @@ export function updateItems(game, dt) {
 export function applyItem(game, typeId) {
   const p = game.player;
   const t = TYPES[typeId];
+  sfx(typeId === 'bomb' ? 'boom' : 'item');
   switch (typeId) {
     case 'bomb': {
       // 주변 곰팡이 한 번에 처치

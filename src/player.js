@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { circlesOverlap } from './collision.js';
 import { MAX_ENEMY_RADIUS, damageEnemy } from './enemies.js';
 import { giveStartWeapons } from './weapons/index.js';
+import { sfx } from './audio.js';
 
 const PCFG = CONFIG.player;
 const { width: W, height: H } = CONFIG.map;
@@ -33,6 +34,12 @@ export function createPlayer() {
     lookX: 0, // 바라보는 방향(-1 ~ 1)
     moving: false,
     walkPhase: 0,
+    regen: 0, // 초당 체력 회복
+    armor: 0, // 받는 피해 감소 비율(0~0.6)
+    crit: 0, // 치명타 확률(0~0.6)
+    invMul: 1, // 맞은 뒤 무적 시간 배율
+    xpMul: 1, // 경험치 배율
+    skillCdMul: 1, // 스킬 쿨타임이 흐르는 속도 배율
     skills: [], // 가진 특수 스킬(칸 순서대로)
     hasteTimer: 0, // 시간 멈춤 동안 공격이 빨라지는 남은 시간
     giantTimer: 0, // 거대 떡 남은 시간
@@ -139,6 +146,7 @@ export function updatePlayer(game, dt, input) {
 
   // 시간 줄이기
   p.invincibleTimer = Math.max(0, p.invincibleTimer - dt);
+  if (p.regen > 0 && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + p.regen * dt);
   p.shieldTimer = Math.max(0, p.shieldTimer - dt);
   p.speedTimer = Math.max(0, p.speedTimer - dt);
   p.rapidTimer = Math.max(0, p.rapidTimer - dt);
@@ -168,13 +176,14 @@ export function checkPlayerHits(game) {
     // 겉모습보다 판정을 조금 작게(억울한 피격 줄이기)
     if (e.alive && circlesOverlap(p.x, p.y, p.r * 0.8, e.x, e.y, e.r * 0.85)) {
       // 보호막이 있으면 먼저 닳고, 남은 피해만 체력이 깎여요
-      let dmg = e.damage;
+      let dmg = e.damage * (1 - p.armor);
       const absorbed = Math.min(p.barrier, dmg);
       p.barrier -= absorbed;
       dmg -= absorbed;
       p.hp = Math.max(0, p.hp - dmg);
-      p.invincibleTimer = PCFG.invincibleTime;
+      p.invincibleTimer = PCFG.invincibleTime * p.invMul;
       p.hurtTimer = 0.4;
+      sfx('hurt');
       return;
     }
   }

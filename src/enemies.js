@@ -5,6 +5,7 @@ import {
 } from './level.js';
 import { addPop, addRing, addText } from './effects.js';
 import { spawnGem } from './xp.js';
+import { sfx } from './audio.js';
 import { inView } from './camera.js';
 
 const TYPES = CONFIG.enemies;
@@ -28,6 +29,7 @@ export function makeEnemy() {
     boomCD: 0, // 송편 부메랑에 또 맞기까지 남은 시간
     slowT: 0, // 식혜 웅덩이 안에 있어서 느려지는 남은 시간
     skillCD: 0, // 스킬(거대 떡)에 또 맞기까지 남은 시간
+    stunT: 0, // 떡메치기에 맞아 멈춰 있는 남은 시간
     phase: 0, // 말랑말랑 흔들림용
     entered: false, // 화면 안으로 한 번이라도 들어왔는지
   };
@@ -79,6 +81,7 @@ export function spawnEnemy(game, typeId) {
   e.boomCD = 0;
   e.slowT = 0;
   e.skillCD = 0;
+  e.stunT = 0;
   e.phase = Math.random() * Math.PI * 2;
   e.entered = false;
 
@@ -136,6 +139,7 @@ export function spawnBoss(game) {
   game.bossIndex++;
   game.nextBossTime = Infinity; // 처치할 때까지 다음 보스는 안 나와요
   showBanner(game, '왕곰팡이 등장!!', '#c0507a');
+  sfx('bossAppear');
   addRing(game, e.x, e.y, 160, '#b99edf');
   return e;
 }
@@ -166,6 +170,7 @@ function updateBoss(game, e, dt, slow) {
     if (e.chargeT <= 0) {
       e.bossState = 'telegraph';
       e.stateT = BOSS.charge.telegraph;
+      sfx('bossWarn');
     }
   } else if (e.bossState === 'telegraph') {
     // 경고 동안 떡 쪽을 조준(마지막 0.25초는 방향 고정 → 피할 틈)
@@ -212,6 +217,7 @@ function onBossKilled(game, e) {
   addRing(game, e.x, e.y, 220, '#ffcf8a');
   addText(game, e.x, e.y - e.r, '왕곰팡이 처치!', '#e0a020');
   showBanner(game, '왕곰팡이를 물리쳤어요!', '#e0a020');
+  sfx('bossDie');
 }
 
 const nearby = [];
@@ -233,6 +239,10 @@ export function updateEnemies(game, dt) {
     if (e.boomCD > 0) e.boomCD -= dt;
     if (e.slowT > 0) e.slowT -= dt;
     if (e.skillCD > 0) e.skillCD -= dt;
+    if (e.stunT > 0) {
+      e.stunT -= dt;
+      continue; // 떡메치기에 맞아 잠깐 멈춤
+    }
     if (frozen) continue;
     const slow = e.slowT > 0 ? SIKHYE_SLOW : 1; // 식혜 웅덩이에 있으면 느리게
     e.phase += dt * 6;
@@ -286,6 +296,10 @@ export function updateEnemies(game, dt) {
 // 적에게 피해 주기. 쓰러뜨리면 true
 export function damageEnemy(game, e, amount) {
   if (!e.alive) return false;
+  const crit = game.player ? game.player.crit : 0;
+  if (crit > 0 && Math.random() < crit) { // 치명타: 피해 2배
+    amount *= 2;
+  }
   e.hp -= amount;
   e.flash = 0.08;
   if (e.hp <= 0) {
@@ -298,6 +312,7 @@ export function damageEnemy(game, e, amount) {
 export function killEnemy(game, e) {
   e.alive = false;
   game.kills++;
+  sfx('kill');
   addPop(game, e.x, e.y, e.r, TYPES[e.type].color);
   if (e.boss) {
     onBossKilled(game, e);

@@ -3,13 +3,17 @@
 //    아래 MODULES 에 넣은 뒤, config.js 의 skills 에 항목을 추가하면 돼요.
 //  - 스킬 상태는 떡(player.skills)에 들어 있어서, 새 판을 시작하면 자동으로 처음 상태가 돼요.
 import { CONFIG } from '../config.js';
+import { sfx } from '../audio.js';
 import petals from './petals.js';
 import timestop from './timestop.js';
 import giant from './giant.js';
+import mallet from './mallet.js';
 
-const MODULES = [petals, timestop, giant];
+const MODULES = [petals, timestop, giant, mallet];
 const BY_ID = {};
 for (const m of MODULES) BY_ID[m.id] = m;
+
+const SKILL_SFX = { petals: 'skillPetals', timestop: 'skillTime', giant: 'skillGiant', mallet: 'skillMallet' };
 
 export const SKILL_IDS = MODULES.map((m) => m.id);
 
@@ -28,6 +32,7 @@ export function useSkill(game, slot) {
   const s = game.player.skills[slot];
   if (!s || s.cd > 0 || s.active > 0) return false;
   s.mod.activate(game, s);
+  sfx(SKILL_SFX[s.id]);
   s.cd = CONFIG.skills[s.id].cooldown;
   return true;
 }
@@ -37,7 +42,7 @@ export function updateSkills(game, dt) {
   const list = game.player.skills;
   for (let i = 0; i < list.length; i++) {
     const s = list[i];
-    if (s.cd > 0) s.cd = Math.max(0, s.cd - dt);
+    if (s.cd > 0) s.cd = Math.max(0, s.cd - dt * game.player.skillCdMul);
     if (s.active > 0) {
       s.mod.update?.(game, dt, s);
       s.active = Math.max(0, s.active - dt);

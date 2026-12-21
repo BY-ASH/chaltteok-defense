@@ -3,6 +3,7 @@
 import { CONFIG } from './config.js';
 import { Pool } from './pool.js';
 import { addRing, addText } from './effects.js';
+import { sfx } from './audio.js';
 
 const X = CONFIG.xp;
 
@@ -20,7 +21,7 @@ export function xpNeeded(level) {
 }
 
 export function addXp(game, amount) {
-  game.xp += amount;
+  game.xp += amount * X.gainMul * (game.player ? game.player.xpMul : 1);
   while (game.xp >= game.xpNeed) {
     game.xp -= game.xpNeed;
     game.level++;
@@ -68,6 +69,7 @@ export function updateGems(game, dt) {
     if (d - step <= grab) {
       g.alive = false;
       addXp(game, g.value);
+      sfx('gem');
     }
   }
   game.gems.sweep();
@@ -78,5 +80,6 @@ export function levelUpEffects(game) {
   const p = game.player;
   addRing(game, p.x, p.y, 120, '#ffcf8a');
   addText(game, p.x, p.y - p.r - 14, 'LEVEL UP!', '#ff8fab');
+  sfx('levelup');
   if (X.levelUpHeal > 0) p.hp = Math.min(p.maxHp, p.hp + X.levelUpHeal);
 }

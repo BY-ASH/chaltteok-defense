@@ -7,6 +7,7 @@ import { drawWeaponsUnder, drawWeaponsOver } from './weapons/index.js';
 import { barrierMax, bodyScale } from './player.js';
 import { drawSkillsOver, drawSkillIcon } from './skills/index.js';
 import { drawGuide } from './guideUi.js';
+import { audio } from './audio.js';
 import { drawEnemy } from './enemyArt.js';
 import { inView } from './camera.js';
 
@@ -28,6 +29,9 @@ export const TITLE_LAYOUT = {
   story: { x: 28, y: 740, w: 148, h: 64 },
   quick: { x: 196, y: 740, w: 148, h: 64 },
   manual: { x: 364, y: 740, w: 148, h: 64 },
+  // 소리 켜기/끄기(위쪽)
+  music: { x: 28, y: 40, w: 236, h: 58 },
+  sfx: { x: 276, y: 40, w: 236, h: 58 },
 };
 
 // 플레이 중 일시정지 버튼(오른쪽 위)
@@ -37,12 +41,14 @@ export const HUD_LAYOUT = {
 
 // 특수 스킬 버튼(오른쪽 아래, 엄지로 누르기 쉽게 지름 88px). 위로 쌓아요
 export const SKILL_LAYOUT = {
-  slots: [0, 1, 2].map((i) => ({ x: W - 62, y: H - 84 - i * 104, r: 44 })),
+  slots: [0, 1, 2, 3].map((i) => ({ x: W - 62, y: H - 84 - i * 104, r: 44 })),
 };
 
 export const PAUSE_LAYOUT = {
-  resume: { x: W / 2 - 150, y: 470, w: 300, h: 76 },
-  title: { x: W / 2 - 130, y: 576, w: 260, h: 64 },
+  resume: { x: W / 2 - 150, y: 590, w: 300, h: 76 },
+  title: { x: W / 2 - 130, y: 690, w: 260, h: 64 },
+  music: { x: 28, y: 800, w: 236, h: 58 },
+  sfx: { x: 276, y: 800, w: 236, h: 58 },
 };
 
 // 레벨업 강화 카드 3장(세로로 쌓음). 한 장이 손가락으로 누르기 충분히 크게(460×150)
@@ -51,8 +57,8 @@ export const LEVELUP_LAYOUT = {
 };
 
 export const GAMEOVER_LAYOUT = {
-  retry: { x: W / 2 - 150, y: 710, w: 300, h: 76 },
-  title: { x: W / 2 - 130, y: 810, w: 260, h: 64 },
+  retry: { x: W / 2 - 150, y: 780, w: 300, h: 76 },
+  title: { x: W / 2 - 130, y: 872, w: 260, h: 64 },
 };
 
 // ---------------- 배경: 점무늬 바닥(작은 타일을 반복해 채움) ----------------
@@ -556,6 +562,12 @@ function button(ctx, b, label, color = '#ffb4a2') {
   text(ctx, label, b.x + b.w / 2, b.y + b.h / 2, 22, '#ffffff');
 }
 
+// 음악·효과음 켜기/끄기 버튼(켜짐 = 민트, 꺼짐 = 회색)
+function audioButtons(ctx, L) {
+  button(ctx, L.music, audio.musicOn ? '음악  켜짐' : '음악  꺼짐', audio.musicOn ? '#8fd6bc' : '#cbb3a8');
+  button(ctx, L.sfx, audio.sfxOn ? '효과음  켜짐' : '효과음  꺼짐', audio.sfxOn ? '#8fd6bc' : '#cbb3a8');
+}
+
 function arrowButton(ctx, a, dir) {
   ctx.fillStyle = 'rgba(255,255,255,0.8)';
   ctx.beginPath();
@@ -590,6 +602,7 @@ export function drawTitle(ctx, game) {
 
   const touch = game.input?.usingTouch;
   button(ctx, L.start, touch ? '시작하기' : 'Enter  시작');
+  audioButtons(ctx, L);
 
   // 이야기·설명서 버튼
   button(ctx, L.story, '이야기', '#c3a6ec');
@@ -647,6 +660,7 @@ export function drawGame(ctx, game) {
     drawUpgradeSummary(ctx, game);
     button(ctx, PAUSE_LAYOUT.resume, touch ? '계속하기' : 'P  계속하기');
     button(ctx, PAUSE_LAYOUT.title, touch ? '타이틀로' : 'Esc  타이틀로', '#cbb3a8');
+    audioButtons(ctx, PAUSE_LAYOUT);
   } else if (game.state === 'gameover') {
     veil(ctx, 0.75);
     text(ctx, '말랑…', W / 2, 220, 40);
@@ -657,25 +671,29 @@ export function drawGame(ctx, game) {
       text(ctx, '★ 새 최고 기록! ★', W / 2, 440, 21, '#ff8fab');
     }
     text(ctx, `최고 기록: 레벨 ${game.best}  ·  생존 ${formatTime(game.bestTime)}`, W / 2, 478, 15, TEXT_SOFT);
-    drawUpgradeSummary(ctx, game, 230);
+    drawUpgradeSummary(ctx, game, 235);
     button(ctx, GAMEOVER_LAYOUT.retry, touch ? '다시 시작' : 'Enter  다시 시작');
     button(ctx, GAMEOVER_LAYOUT.title, touch ? '떡 바꾸기' : 'Esc  떡 바꾸기', '#cbb3a8');
   }
 }
 
-// 이번 판에 고른 강화 목록(일시정지·게임오버 화면에서 보여줌)
+// 이번 판에 고른 강화 목록(일시정지·게임오버 화면): 3칸으로 촘촘하게
 function drawUpgradeSummary(ctx, game, offset = 0) {
-  // 무기 레벨도 함께 보여줘요(시작 무기 떡꼬치 포함)
+  // 무기 레벨도 함께 보여줘요(시작 무기 떡꼬치 포함), 스킬은 '스킬' 표시
   const lv = { ...game.player.upgradeLevels };
   for (const w of game.player.weaponList) lv[`weapon:${w.id}`] = w.level;
-  const ids = Object.keys(lv).sort((a, b) => (b.startsWith('weapon:') ? 1 : 0) - (a.startsWith('weapon:') ? 1 : 0));
+  const rank = (id) => (id.startsWith('weapon:') ? 0 : id.startsWith('skill:') ? 1 : 2);
+  const ids = Object.keys(lv).sort((a, b) => rank(a) - rank(b));
   if (ids.length === 0) return;
-  const top = 300 + offset;
+  const top = 290 + offset;
   text(ctx, '내 강화', W / 2, top, 16, TEXT_SOFT);
+  const colW = 160;
+  const x0 = W / 2 - colW;
   ids.forEach((id, i) => {
-    const col = i % 2;
-    const row = Math.floor(i / 2);
-    text(ctx, `${upgradeName(id)}  Lv ${lv[id]}`, W / 2 + (col ? 20 : -20), top + 30 + row * 26, 16, TEXT, col ? 'left' : 'right');
+    const col = i % 3;
+    const row = Math.floor(i / 3);
+    const label = id.startsWith('skill:') ? upgradeName(id) : `${upgradeName(id)} ${lv[id]}`;
+    fitText(ctx, label, x0 + col * colW, top + 30 + row * 24, 15, TEXT, colW - 8, 'center');
   });
 }
 

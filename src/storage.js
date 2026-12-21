@@ -55,3 +55,23 @@ export function loadSkinId() {
 export function saveSkinId(id) {
   write(KEY_SKIN, id);
 }
+
+// ---------------- 소리 설정(켜기/끄기) ----------------
+const KEY_MUSIC = 'chaltteok.musicOn';
+const KEY_SFX = 'chaltteok.sfxOn';
+
+export function loadMusicOn() {
+  return read(KEY_MUSIC) !== '0'; // 처음에는 켜짐
+}
+
+export function saveMusicOn(on) {
+  write(KEY_MUSIC, on ? '1' : '0');
+}
+
+export function loadSfxOn() {
+  return read(KEY_SFX) !== '0';
+}
+
+export function saveSfxOn(on) {
+  write(KEY_SFX, on ? '1' : '0');
+}

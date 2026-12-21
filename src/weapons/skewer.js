@@ -4,6 +4,7 @@ import { circlesOverlap } from '../collision.js';
 import { damageEnemy, MAX_ENEMY_RADIUS } from '../enemies.js';
 import { inView } from '../camera.js';
 import { cooldownScale, findNearestEnemy } from './common.js';
+import { sfx } from '../audio.js';
 
 const C = CONFIG.weapons.skewer;
 const MAX_HITS = 16;
@@ -45,6 +46,7 @@ export default {
     const ITEMS = CONFIG.items.types;
     w.timer = C.interval[i] / cooldownScale(p);
 
+    sfx('shoot');
     const base = Math.atan2(target.y - p.y, target.x - p.x);
     const n = C.projectiles[i] + p.extraShots + (p.multiTimer > 0 ? ITEMS.multi.extraProjectiles : 0);
     for (let k = 0; k < n; k++) {

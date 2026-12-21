@@ -37,7 +37,7 @@ export const CONFIG = {
 
   // ---------------- 플레이어(떡) ----------------
   player: {
-    radius: 18, // 몸 크기
+    radius: 21, // 몸 크기(약간 키움: 18 → 21)
     speed: 210, // 이동 속도
     maxHp: 100, // 최대 체력
     invincibleTime: 0.8, // 맞은 뒤 무적 시간
@@ -236,9 +236,10 @@ export const CONFIG = {
   // ---------------- 경험치와 레벨업 ----------------
   //  레벨업에 필요한 경험치 = base + linear × (레벨-1) ^ power
   xp: {
-    base: 4,
-    linear: 4.5,
-    power: 1.35,
+    base: 3,
+    linear: 3,
+    power: 1.25, // (예전 4 / 4.5 / 1.35 → 레벨업이 훨씬 빨라졌어요. 후반에도 안 느려져요)
+    gainMul: 1.25, // 얻는 경험치 배율(구슬 값에 곱해요)
     levelUpHeal: 10, // 레벨업할 때 회복되는 체력
     levelUpLockout: 0.45, // 레벨업 카드가 뜬 직후 이 시간 동안은 눌러도 선택 안 됨(실수 방지)
     gemMagnet: 44, // 경험치 구슬이 끌려오기 시작하는 거리(획득 범위에 더해짐)
@@ -276,8 +277,8 @@ export const CONFIG = {
   //  PC: 1·2·3 키(스페이스 = 첫 스킬) / 모바일: 화면 오른쪽 아래 둥근 버튼.
   //  새 스킬 추가: src/skills/ 에 파일 하나 + src/skills/index.js 에 등록 + 여기에 항목.
   skills: {
-    maxSlots: 3,
-    unlockLevels: [5, 10, 15],
+    maxSlots: 4,
+    unlockLevels: [5, 10, 15, 20],
     firstCooldown: 4, // 스킬을 얻은 뒤 처음 쓸 수 있을 때까지 시간
 
     // 꽃잎 회오리: 떡 주위에 꽃잎이 휘몰아쳐 곰팡이를 밀어내고 계속 때려요(위기 탈출용)
@@ -304,6 +305,19 @@ export const CONFIG = {
       haste: 1.6, // 멈춘 동안 공격 속도 배율
     },
 
+    // 떡메치기: 커다란 떡메로 땅을 세 번 내리쳐요. 충격파가 퍼지며 주변을 크게 때려요(보스에게도 효과)
+    mallet: {
+      name: '떡메치기',
+      desc: '떡메로 땅을 내리쳐 큰 충격파를 세 번 일으켜요',
+      color: '#c9a27e',
+      cooldown: 26,
+      duration: 1.3, // 연타가 이어지는 시간(충격파 3번 + 퍼지는 모습)
+      hits: 3, // 충격파 횟수
+      radius: 270, // 충격파가 퍼지는 거리
+      damage: 60, // 한 번당 피해
+      stun: 0.9, // 맞은 곰팡이가 멈추는 시간
+    },
+
     // 거대 떡: 크게 부풀어 올라 부딪힌 곰팡이를 짓누르고, 그동안은 피해를 받지 않아요
     giant: {
       name: '거대 떡',
@@ -327,6 +341,11 @@ export const CONFIG = {
     choices: 3, // 한 번에 보여주는 카드 수
     special: { name: '특수', color: '#e0a020' }, // 스킬 카드 표시
     weaponGain: [1, 1, 2], // 무기 카드: [일반, 희귀, 영웅] 일 때 올라가는 무기 레벨(영웅은 한 번에 2레벨)
+    // 모든 강화를 최대로 올려서 고를 카드가 모자랄 때만 나오는 '보너스' 카드(15종에는 안 세요)
+    fallback: {
+      xpbag: { kind: '보너스', name: '떡고물 한 아름', text: '경험치 {v}% 즉시 획득', values: [40, 60, 100] },
+      barrier: { kind: '보너스', name: '든든 방패', text: '보호막 최대 체력의 {v}%', values: [20, 30, 50] },
+    },
     rarities: [
       { id: 'common', name: '일반', weight: 70, color: '#a4857a' },
       { id: 'rare', name: '희귀', weight: 25, color: '#5fa8e0' },
@@ -334,18 +353,34 @@ export const CONFIG = {
     ],
     list: {
       // --- 장비(떡 테마) ---
-      ttokpi: { kind: '장비', name: '떡피', text: '최대 체력 +{v}', values: [14, 24, 40], maxLevel: 8 },
-      gomul: { kind: '장비', name: '고물', text: '획득 범위 +{v}', values: [12, 20, 32], maxLevel: 6 },
-      chamgireum: { kind: '장비', name: '참기름', text: '이동 속도 +{v}%', values: [6, 10, 16], maxLevel: 6 },
-      gomyeong: { kind: '장비', name: '고명', text: '모든 무기 공격력 +{v}%', values: [14, 24, 40], maxLevel: 8 },
+      ttokpi: { kind: '장비', name: '떡피', text: '최대 체력 +{v}', values: [14, 24, 40], maxLevel: 15 },
+      gomul: { kind: '장비', name: '고물', text: '획득 범위 +{v}', values: [12, 20, 32], maxLevel: 10 },
+      chamgireum: { kind: '장비', name: '참기름', text: '이동 속도 +{v}%', values: [6, 10, 16], maxLevel: 8 },
+      gomyeong: { kind: '장비', name: '고명', text: '모든 무기 공격력 +{v}%', values: [14, 24, 40], maxLevel: 15 },
+      ssuk: { kind: '장비', name: '쑥 방패', text: '받는 피해 -{v}%', values: [3, 5, 8], maxLevel: 8 },
+      kkae: { kind: '장비', name: '깨소금', text: '치명타 확률 +{v}%(피해 2배)', values: [4, 7, 12], maxLevel: 8 },
       // --- 능력 ---
-      atkspd: { kind: '능력', name: '재빠른 손', text: '모든 무기 공격 속도 +{v}%', values: [10, 16, 26], maxLevel: 8 },
-      shots: { kind: '능력', name: '여러 갈래', text: '떡꼬치 발사체 +{v}', values: [0, 1, 2], maxLevel: 4 },
-      pierce: { kind: '능력', name: '꿰뚫는 알갱이', text: '떡꼬치 관통 +{v}', values: [0, 1, 2], maxLevel: 4 },
-      range: { kind: '능력', name: '멀리 던지기', text: '모든 무기 사거리 +{v}%', values: [10, 18, 30], maxLevel: 5 },
+      atkspd: { kind: '능력', name: '재빠른 손', text: '모든 무기 공격 속도 +{v}%', values: [10, 16, 26], maxLevel: 12 },
+      shots: { kind: '능력', name: '여러 갈래', text: '떡꼬치 발사체 +{v}', values: [0, 1, 2], maxLevel: 6 },
+      pierce: { kind: '능력', name: '꿰뚫는 알갱이', text: '떡꼬치 관통 +{v}', values: [0, 1, 2], maxLevel: 6 },
+      range: { kind: '능력', name: '멀리 던지기', text: '모든 무기 사거리 +{v}%', values: [10, 18, 30], maxLevel: 8 },
+      skillcd: { kind: '능력', name: '스킬 가속', text: '스킬 쿨타임 회복 +{v}%', values: [8, 14, 22], maxLevel: 8 },
+      // --- 생존 ---
+      regen: { kind: '생존', name: '말랑 숨결', text: '체력이 초당 {v} 회복', values: [0.4, 0.7, 1.2], maxLevel: 8 },
+      dodge: { kind: '생존', name: '날쌘 몸놀림', text: '맞은 뒤 무적 시간 +{v}%', values: [10, 18, 30], maxLevel: 6 },
+      // --- 성장 ---
+      gain: { kind: '성장', name: '떡고물 주머니', text: '얻는 경험치 +{v}%', values: [8, 14, 24], maxLevel: 10 },
       // --- 간식(반복해서 고를 수 있음) ---
       heal: { kind: '간식', name: '말랑 간식', text: '체력 {v}% 회복', values: [25, 40, 70], maxLevel: 99 },
     },
+  },
+
+  // ---------------- 소리(직접 합성한 음악·효과음: 저작권 걱정 없음) ----------------
+  //  음악과 효과음은 외부 파일 없이 브라우저가 코드로 만들어 내요. 각각 켜기/끄기가 있어요.
+  audio: {
+    musicVolume: 0.32, // 음악 크기(0~1)
+    sfxVolume: 0.7, // 효과음 크기(0~1)
+    duckVolume: 0.35, // 일시정지·카드 선택 중 음악이 작아지는 비율
   },
 
   // ---------------- 성능 ----------------

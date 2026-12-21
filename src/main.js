@@ -20,6 +20,7 @@ import {
 } from './render.js';
 import { SKINS, skinIndexById } from './skins/index.js';
 import { GUIDE_LAYOUT, GUIDE_PAGES } from './guideUi.js';
+import { audio, setMusic, setMusicOn, setSfxOn, sfx } from './audio.js';
 import {
   loadBestLevel, saveBestLevel, loadBestTime, saveBestTime, loadSkinId, saveSkinId,
 } from './storage.js';
@@ -177,7 +178,34 @@ function updateGuide() {
   }
 }
 
+// 소리 켜기/끄기 버튼(타이틀·일시정지 화면). 누르면 true
+function handleAudioClicks(L) {
+  let hit = false;
+  for (const c of input.clicks) {
+    if (hitRect(c, L.music)) {
+      setMusicOn(!audio.musicOn);
+      hit = true;
+    } else if (hitRect(c, L.sfx)) {
+      setSfxOn(!audio.sfxOn);
+      sfx('click');
+      hit = true;
+    }
+  }
+  return hit;
+}
+
+// 상황에 맞는 음악 고르기: 보스가 있으면 긴장되는 곡, 일시정지·카드 선택 중엔 작게, 게임오버엔 조용히
+function updateMusic() {
+  const s = game.state;
+  if (s === 'gameover') setMusic(null);
+  else if (s === 'play' || s === 'levelup' || s === 'paused') {
+    setMusic(game.boss && game.boss.alive ? 'boss' : 'main', s !== 'play');
+  } else setMusic('main', false);
+}
+
 function updateTitle() {
+  if (input.clicks.length) sfx('click');
+  if (handleAudioClicks(TITLE_LAYOUT)) return;
   if (game.guide) {
     updateGuide();
     return;
@@ -223,7 +251,7 @@ function pauseButtonTapped() {
   return false;
 }
 
-const SKILL_KEYS = [['Digit1', 'Numpad1', 'Space'], ['Digit2', 'Numpad2'], ['Digit3', 'Numpad3']];
+const SKILL_KEYS = [['Digit1', 'Numpad1', 'Space'], ['Digit2', 'Numpad2'], ['Digit3', 'Numpad3'], ['Digit4', 'Numpad4']];
 
 function handleSkillInput() {
   const n = game.player.skills.length;
@@ -275,6 +303,7 @@ function updatePlay(dt) {
   if (game.player.hp <= 0) {
     recordProgress();
     game.state = 'gameover';
+    sfx('gameover');
     return;
   }
 
@@ -310,6 +339,7 @@ function chooseCard(index) {
   const card = game.choices[index];
   if (!card) return;
   applyUpgrade(game, card);
+  sfx('card');
   game.pendingLevelUps--;
   input.cancelPointer();
   if (game.pendingLevelUps > 0) {
@@ -344,6 +374,8 @@ function updateLevelUp(dt) {
 }
 
 function updatePaused() {
+  if (input.clicks.length) sfx('click');
+  if (handleAudioClicks(PAUSE_LAYOUT)) return;
   let resume = input.wasPressed('KeyP');
   let toTitle = input.wasPressed('Escape');
   for (const c of input.clicks) {
@@ -360,6 +392,7 @@ function updatePaused() {
 }
 
 function updateGameOver() {
+  if (input.clicks.length) sfx('click');
   let retry = input.wasPressed('Enter', 'NumpadEnter');
   let toTitle = input.wasPressed('Escape');
   for (const c of input.clicks) {
@@ -412,6 +445,7 @@ function frame(now) {
     default: break;
   }
   if (game.state === 'play' || game.state === 'gameover') updateEffects(game, dt);
+  updateMusic();
 
   // 게임 좌표(540×960) → 캔버스 픽셀
   ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
