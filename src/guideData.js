@@ -99,13 +99,15 @@ export const MANUAL = [
     ],
   },
   {
-    title: '3. 무기 4종',
+    title: '3. 무기 6종',
     blocks: [
       { t: 'p', text: `처음엔 떡꼬치뿐! 레벨업 카드로 새 무기를 얻거나 무기 레벨(최대 ${W.maxLevel})을 올려요.`, size: 16 },
-      { t: 'row', icon: { k: 'weapon', id: 'skewer' }, title: W.skewer.name, text: '가장 가까운 적에게 알갱이를 쏴요. 멀리 있는 적에게 좋아요.' },
-      { t: 'row', icon: { k: 'weapon', id: 'dango' }, title: W.dango.name, text: '떡 주위를 도는 경단이 닿는 적을 때려요. 달라붙는 적에게 좋아요.' },
-      { t: 'row', icon: { k: 'weapon', id: 'sikhye' }, title: W.sikhye.name, text: '적 위에 웅덩이를 던져요. 안에 있으면 느려지고 조금씩 아파요.' },
-      { t: 'row', icon: { k: 'weapon', id: 'songpyeon' }, title: W.songpyeon.name, text: '날아갔다 돌아오며 길 위의 적을 모두 뚫어요. 줄지은 적에게 좋아요.' },
+      { t: 'row', icon: { k: 'weapon', id: 'skewer' }, title: W.skewer.name, text: '가장 가까운 적에게 알갱이를 빠르게 쏴요. 멀리 있는 적에게 좋아요.', compact: true },
+      { t: 'row', icon: { k: 'weapon', id: 'dango' }, title: W.dango.name, text: '떡 주위를 도는 경단이 닿는 적을 때려요. 달라붙는 적에게 좋아요.', compact: true },
+      { t: 'row', icon: { k: 'weapon', id: 'sikhye' }, title: W.sikhye.name, text: '적 위에 웅덩이를 던져요. 안에 있으면 느려지고 조금씩 아파요.', compact: true },
+      { t: 'row', icon: { k: 'weapon', id: 'songpyeon' }, title: W.songpyeon.name, text: '날아갔다 돌아오며 길 위의 적을 모두 뚫어요. 줄지은 적에게 좋아요.', compact: true },
+      { t: 'row', icon: { k: 'weapon', id: 'sauce' }, title: W.sauce.name, text: '매운 소스를 던져 터뜨려요. 맞은 적은 한동안 불타요.', compact: true },
+      { t: 'row', icon: { k: 'weapon', id: 'garae' }, title: W.garae.name, text: '구운 가래떡을 크게 휘둘러 가까운 적을 쓸어요. 레벨 5는 두 번!', compact: true },
     ],
   },
   {
@@ -162,6 +164,8 @@ export const MANUAL = [
       { t: 'h', text: '보스 상대하는 법' },
       { t: 'p', text: '· 빨간 길이 깜빡이면 곧 돌진! 옆으로 피하세요.', size: 16 },
       { t: 'p', text: '· 졸개가 소환되면 먼저 정리하고, 틈틈이 보스를 때려요.', size: 16 },
+      { t: 'p', text: '· 보스마다 고유 기술이 있어요. 몸이 빛나면 곧 발동! 바닥의 빨간 경고를 보고 피하세요.', size: 16 },
+      { t: 'p', text: '· 화면 가장자리 화살표는 구슬을 훔친 까치(노랑)와 불꽃을 쏘려는 도깨비불(보라)이에요.', size: 16 },
     ],
   },
   {
@@ -179,11 +183,10 @@ export const MANUAL = [
     ],
   },
   {
-    title: '8. 별점 · 스킨 · 요리 · 설정',
+    title: '8. 별점 · 스킨 · 꾸미기 · 설정',
     blocks: [
       { t: 'row', icon: { k: 'text', id: '★' }, title: '별 3개 모으기', text: '★1 클리어 · ★2 기준 시간 안에 클리어 · ★3 기준 시간 안 + 적게 맞기. 시작 화면의 스테이지 숫자를 눌러 고르면 별이 보여요.', compact: true },
       { t: 'row', icon: { k: 'text', id: '떡' }, title: '떡 스킨 12종', text: '스테이지를 클리어할 때마다 봉인이 풀려요. 이름은 보이고 그림은 흑백이에요. 능력은 모두 같아요.', compact: true },
-      { t: 'row', icon: { k: 'text', id: '요리' }, title: '오늘의 떡 요리', text: '시작 전에 고르는 도시락(떡국·떡볶이·꿀떡·인절미·시루떡·약식). 한 판 동안 작은 효과가 붙어요. 스테이지를 깨면 열려요.', compact: true },
       { t: 'row', icon: { k: 'text', id: '상자' }, title: '떡 상자 · 꾸미기', text: '클리어하면 떡 상자(별 3개면 황금 상자도)! 시작 화면 "꾸미기"에서 열어 머리핀·안경·왕관 같은 꾸미기를 모아요. 하루 한 번 "오늘의 시루"도 받아요.', compact: true },
       { t: 'row', icon: { k: 'text', id: '장비' }, title: '장비 입히기', text: '장비를 올리면 떡이 모자·고름·꽃신을 입어요. 설정에서 켜고 끌 수 있어요. 장비 화면의 −로 되돌릴 수도 있어요.', compact: true },
       { t: 'row', icon: { k: 'text', id: '설정' }, title: '설정 · 기록 보관', text: '음악·효과음·진동·장비 입히기. 기록은 "백업 코드"로 복사해 두면 폰을 바꾸거나 데이터가 지워져도 되살릴 수 있어요.', compact: true },

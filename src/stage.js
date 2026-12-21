@@ -11,7 +11,12 @@ export function decadeOf(stage) {
   return Math.max(0, Math.min(S.count / S.blockSize - 1, Math.floor((stage - 1) / S.blockSize)));
 }
 
-// 이 스테이지의 레벨 상한(10 / 20 / … / 100)
+// ★2 기준 시간(초): 처음 3스테이지는 따로, 그 뒤는 묶음마다
+export function parTime(stage) {
+  return S.parTimeEarly[stage - 1] ?? S.parTime[decadeOf(stage)];
+}
+
+// 이 스테이지의 레벨 상한(10 / 20 / … / 50)
 export function stageMaxLevel(stage) {
   return (decadeOf(stage) + 1) * S.levelStep;
 }
@@ -33,7 +38,7 @@ export function setStage(stage) {
   current.hpMul = (1 + S.hpPerStage * (n - 1)) * ease;
   current.speedMul = 1 + S.speedPerStage * (n - 1);
   current.dmgMul = (1 + S.damagePerStage * (n - 1)) * ease;
-  current.xpMul = S.xpMul[decadeOf(n)];
+  current.xpMul = S.xpMul[decadeOf(n)] * (S.earlyXp[n - 1] ?? 1);
   current.countMul = S.countMul[0] + (S.countMul[1] - S.countMul[0]) * ((n - 1) / Math.max(1, S.count - 1)); // 곰팡이 수 배율
   return current;
 }

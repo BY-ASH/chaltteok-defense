@@ -113,6 +113,28 @@ export function drawCardIcon(ctx, id, x, y, r, color) {
       ctx.beginPath();
       ctx.ellipse(x - s * 0.35, y, s * 0.3, s * 0.15, -0.3, 0, Math.PI * 2);
       ctx.fill();
+    } else if (key === 'sauce') { // 떡볶이 소스 방울 + 떡
+      ctx.beginPath();
+      ctx.arc(x, y + s * 0.2, s * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(x - s * 0.5, y - s * 0.05, s * 1.0, s * 0.42, s * 0.2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.beginPath();
+      ctx.arc(x - s * 0.3, y - s * 0.3, s * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (key === 'garae') { // 가래떡 막대
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-0.6);
+      ctx.beginPath();
+      ctx.roundRect(-s * 1.1, -s * 0.28, s * 2.2, s * 0.56, s * 0.28);
+      ctx.fill();
+      ctx.fillStyle = '#b9772f';
+      for (const dx of [-0.5, 0, 0.5]) ctx.fillRect(dx * s, -s * 0.28, s * 0.14, s * 0.56);
+      ctx.restore();
     } else { // songpyeon 반달
       ctx.beginPath();
       ctx.ellipse(x, y + s * 0.1, s * 1.15, s * 0.8, 0, Math.PI, Math.PI * 2);

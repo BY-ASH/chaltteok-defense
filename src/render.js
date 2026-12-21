@@ -14,9 +14,10 @@ import { stageMaxLevel } from './stage.js';
 import { themeOf, themeIndex, buildTile } from './themes.js';
 import { drawProps, drawAmbient, drawTitleScene } from './decor.js';
 import { drawCardIcon, cardColor } from './icons.js';
-import { totalGearLevels, skinOpen, dishOpen, DISHES, starsOf, totalStars, pointsLeft, dailyReady } from './meta.js';
+import { totalGearLevels, skinOpen, starsOf, totalStars, pointsLeft, dailyReady } from './meta.js';
 import { drawGearWear } from './gearWear.js';
 import { drawStars, drawLock, button as uiButton } from './uiKit.js';
+import { t as tr } from './i18n.js';
 
 // W, H = 화면(세로 9:16) 크기. 버튼·HUD는 화면 좌표, 떡·곰팡이는 맵 좌표(카메라만큼 옮겨 그림)
 const { width: W, height: H } = CONFIG.view;
@@ -32,19 +33,15 @@ export const TITLE_LAYOUT = {
   prev: { x: W / 2 - 170, y: 350, r: 36 },
   next: { x: W / 2 + 170, y: 350, r: 36 },
   // 스테이지 고르기(◀ 숫자 ▶): 가운데를 누르면 스테이지 고르기 화면이 열려요
-  stagePrev: { x: 104, y: 548, r: 30 },
-  stageNext: { x: W - 104, y: 548, r: 30 },
-  stageJump: { x: 150, y: 504, w: 240, h: 84 },
-  // 오늘의 떡 요리(◀ 이름 ▶, 가운데를 누르면 다음 요리)
-  dishPrev: { x: 84, y: 636, r: 20 },
-  dishNext: { x: W - 84, y: 636, r: 20 },
-  dish: { x: 112, y: 608, w: 316, h: 58 },
-  start: { x: W / 2 - 150, y: 684, w: 300, h: 70 },
-  gear: { x: W / 2 - 150, y: 766, w: 300, h: 58 },
-  // 도움말(핵심 5가지 → 이야기·자세한 설명서로 이어져요)
-  help: { x: W / 2 - 150, y: 838, w: 300, h: 54 },
-  settings: { x: W - 148, y: 30, w: 120, h: 52 },
+  stagePrev: { x: 104, y: 566, r: 30 },
+  stageNext: { x: W - 104, y: 566, r: 30 },
+  stageJump: { x: 150, y: 520, w: 240, h: 92 },
+  start: { x: W / 2 - 150, y: 656, w: 300, h: 78 },
+  gear: { x: W / 2 - 150, y: 752, w: 300, h: 62 },
+  // 위쪽 줄: 꾸미기(왼쪽), 도움말·설정(오른쪽 동그라미)
   closet: { x: 28, y: 30, w: 132, h: 52 },
+  help: { x: W - 102, y: 56, r: 26 },
+  settings: { x: W - 44, y: 56, r: 26 },
 };
 
 // 플레이 중 일시정지 버튼(오른쪽 위)
@@ -134,13 +131,13 @@ function text(ctx, str, x, y, size, color = TEXT, align = 'center', weight = 'bo
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
-  ctx.fillText(str, x, y);
+  ctx.fillText(tr(str), x, y);
 }
 
 // 글자가 칸(maxW)보다 길면 글자 크기를 줄여서 맞춰 그려요
 function fitText(ctx, str, x, y, size, color, maxW, align = 'left', weight = 'bold') {
   ctx.font = `${size}px ${FONT}`;
-  const w = ctx.measureText(str).width;
+  const w = ctx.measureText(tr(str)).width;
   const fitted = w > maxW ? Math.max(11, Math.floor((size * maxW) / w)) : size;
   text(ctx, str, x, y, fitted, color, align, weight);
 }
@@ -243,6 +240,19 @@ function drawPlayer(ctx, game) {
 // 왕곰팡이 돌진 경고: 가려는 길이 빨갛게 깜빡여요(맵 좌표로 그림)
 function drawBossWarning(ctx, game) {
   const b = game.boss;
+  if (b && b.alive && b.bossState === 'cast') { // 고유 기술 준비: 몸 주위에 링 + 기술 이름
+    const f = 0.5 + 0.5 * Math.sin(game.time * 22);
+    ctx.globalAlpha = 0.4 + 0.4 * f;
+    ctx.strokeStyle = '#e0405a';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r * (1.15 + 0.3 * f), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    const fac = CONFIG.world.factions.find((x) => x.boss === b.type || x.mini === b.type);
+    text(ctx, `${CONFIG.boss.skills[fac.id].name}!`, b.x, b.y - b.r - 24, 24, '#e0405a');
+    return;
+  }
   if (!b || !b.alive || b.bossState !== 'telegraph') return;
   const len = 700;
   const w = b.r * 1.6;
@@ -257,25 +267,145 @@ function drawBossWarning(ctx, game) {
 }
 
 // ---------------- 곰팡이 ----------------
-// 도깨비불이 쏜 불꽃(보라빛 불덩이)
+// 적이 쏜 것들: 도깨비불의 불꽃(보라), 곰팡이 왕의 포자(초록), 까치 대장의 깃털(검정)
 function drawEnemyShots(ctx, game) {
   for (const sh of game.eshots) {
     if (!inView(game.cam, sh.x, sh.y, 30)) continue;
     const f = 0.85 + 0.15 * Math.sin(game.time * 20 + sh.x);
+    if (sh.style === 'feather') {
+      ctx.save();
+      ctx.translate(sh.x, sh.y);
+      ctx.rotate(sh.ang ?? Math.atan2(sh.vy, sh.vx));
+      ctx.fillStyle = '#5a5268';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, sh.r * 1.9, sh.r * 0.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f6f2fa';
+      ctx.beginPath();
+      ctx.ellipse(sh.r * 0.9, 0, sh.r * 0.7, sh.r * 0.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      continue;
+    }
+    const spore = sh.style === 'spore';
     ctx.globalAlpha = 0.35;
-    ctx.fillStyle = '#c9a0ff';
+    ctx.fillStyle = spore ? '#b7e3a0' : '#c9a0ff';
     ctx.beginPath();
     ctx.arc(sh.x, sh.y, sh.r * 1.9 * f, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
-    ctx.fillStyle = '#9d6bff';
+    ctx.fillStyle = spore ? '#7fc46a' : '#9d6bff';
     ctx.beginPath();
     ctx.arc(sh.x, sh.y, sh.r * f, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#f3e6ff';
+    ctx.fillStyle = spore ? '#e6f7d8' : '#f3e6ff';
     ctx.beginPath();
     ctx.arc(sh.x - sh.r * 0.2, sh.y - sh.r * 0.2, sh.r * 0.45, 0, Math.PI * 2);
     ctx.fill();
+  }
+}
+
+// 보스의 위험 구역: 경고(점점 차오르는 표시) → 터지는 순간의 번쩍임
+function drawHazards(ctx, game) {
+  for (const h of game.hazards) {
+    if (h.kind === 'circle') {
+      if (!inView(game.cam, h.x, h.y, h.r + 20)) continue;
+      if (!h.boom) {
+        const k = Math.min(1, h.t / h.warn);
+        const pulse = 0.5 + 0.5 * Math.sin(game.time * 18);
+        ctx.globalAlpha = 0.1 + 0.16 * k;
+        ctx.fillStyle = h.color;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 0.28 + 0.2 * k;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, h.r * k, 0, Math.PI * 2); // 차오르는 안쪽 원: 가득 차면 터져요
+        ctx.fill();
+        ctx.globalAlpha = 0.55 + 0.3 * pulse;
+        ctx.strokeStyle = h.fire ? '#e0502a' : '#a07a52';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([12, 9]);
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+      } else {
+        const k = h.boomT / 0.35;
+        ctx.globalAlpha = 0.5 * (1 - k);
+        ctx.fillStyle = h.fire ? '#ffd9a0' : '#fff3d6';
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, h.r * (0.9 + 0.2 * k), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    } else if (h.kind === 'band' && !h.boom) {
+      const k = Math.min(1, h.t / h.warn);
+      const pulse = 0.5 + 0.5 * Math.sin(game.time * 16);
+      ctx.globalAlpha = 0.12 + 0.12 * k + 0.08 * pulse;
+      ctx.fillStyle = h.color;
+      ctx.fillRect(h.x, h.y, h.w, h.h);
+      ctx.globalAlpha = 0.7;
+      ctx.fillStyle = h.color;
+      const len = h.horizontal ? h.w : h.h; // 가는 쪽으로 흐르는 화살표
+      for (let i = 0; i < 7; i++) {
+        const t = ((game.time * 260 + i * (len / 7)) % len) * h.dir + (h.dir < 0 ? len : 0);
+        const cx = h.horizontal ? h.x + t : h.x + h.w / 2;
+        const cy = h.horizontal ? h.y + h.h / 2 : h.y + t;
+        ctx.beginPath();
+        if (h.horizontal) {
+          ctx.moveTo(cx + h.dir * 16, cy);
+          ctx.lineTo(cx - h.dir * 8, cy - 14);
+          ctx.lineTo(cx - h.dir * 8, cy + 14);
+        } else {
+          ctx.moveTo(cx, cy + h.dir * 16);
+          ctx.lineTo(cx - 14, cy - h.dir * 8);
+          ctx.lineTo(cx + 14, cy - h.dir * 8);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+// 화면 밖에서 벌어지는 일 알림: 구슬을 훔쳐 달아나는 도둑 까치(노랑), 불꽃을 쏘려는 도깨비불(보라)을 화면 가장자리 화살표로
+function drawEdgeAlerts(ctx, game) {
+  const cam = game.cam;
+  const list = game.enemies.active;
+  let n = 0;
+  for (let i = 0; i < list.length && n < 8; i++) {
+    const e = list[i];
+    if (!e.alive) continue;
+    const thief = e.behavior === 'thief' && e.carry > 0;
+    if (!thief && !e.warn) continue;
+    if (inView(cam, e.x, e.y, 0)) continue;
+    n++;
+    const dx = e.x - cam.x - W / 2;
+    const dy = e.y - cam.y - H / 2;
+    const k = Math.min((W / 2 - 34) / Math.abs(dx || 1), (H / 2 - 130) / Math.abs(dy || 1));
+    const ax = W / 2 + dx * k;
+    const ay = H / 2 + dy * k;
+    const ang = Math.atan2(dy, dx);
+    ctx.save();
+    ctx.translate(ax, ay);
+    ctx.globalAlpha = 0.6 + 0.4 * Math.sin(game.time * 12);
+    ctx.fillStyle = thief ? '#f0b429' : '#a67fe0';
+    ctx.beginPath();
+    ctx.arc(0, 0, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.rotate(ang);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(10, 0);
+    ctx.lineTo(-5, -8);
+    ctx.lineTo(-5, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    ctx.globalAlpha = 1;
   }
 }
 
@@ -288,6 +418,51 @@ function drawEnemies(ctx, game) {
     const iced = frozen || e.frostT > 0;
     const variant = e.flash > 0 ? 'flash' : iced ? 'frozen' : 'normal';
     drawEnemy(ctx, e, variant, iced ? 0 : Math.sin(e.phase) * 0.06);
+    if (e.burnT > 0) { // 불타는 중
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = '#ff8a5c';
+      ctx.beginPath();
+      ctx.arc(e.x, e.y - e.r * 0.2, e.r * 0.45 + Math.sin(game.time * 20 + e.x) * 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    if (e.armorT > 0) { // 돌 갑옷
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = '#8f836f';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r * 1.1, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(143,131,111,0.28)';
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    } else if (e.vulnT > 0) { // 갑옷이 깨진 틈
+      ctx.globalAlpha = 0.5 + 0.4 * Math.sin(game.time * 14);
+      ctx.strokeStyle = '#f0b429';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r * 1.1, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    if (e.warn) { // 불꽃을 쏘기 직전
+      const f = 0.5 + 0.5 * Math.sin(game.time * 26);
+      ctx.globalAlpha = 0.45 + 0.4 * f;
+      ctx.strokeStyle = '#a67fe0';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r * (1.35 + 0.25 * f), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      text(ctx, '!', e.x, e.y - e.r - 14, 22, '#8a50d0');
+    }
+    if (e.behavior === 'thief' && e.carry > 0) { // 훔친 구슬 보따리
+      ctx.fillStyle = '#f0b429';
+      ctx.beginPath();
+      ctx.arc(e.x, e.y - e.r - 10, 8, 0, Math.PI * 2);
+      ctx.fill();
+      text(ctx, '!', e.x, e.y - e.r - 10, 13, '#ffffff');
+    }
   }
 }
 
@@ -630,7 +805,7 @@ function drawHud(ctx, game) {
   let wx = 20;
   for (const w of p.weaponList) {
     const def = CONFIG.weapons[w.id];
-    const label = `${def.name} ${w.level}`;
+    const label = `${def.short || def.name} ${w.level}`;
     ctx.font = `13px ${FONT}`;
     const pw = ctx.measureText(label).width + 22;
     ctx.fillStyle = def.color;
@@ -703,6 +878,42 @@ function drawSkinMaybeLocked(ctx, skin, x, y, r, st, locked) {
   ctx.restore();
 }
 
+// 동그란 아이콘 버튼('gear' = 톱니바퀴, 그 밖에는 글자)
+function roundIconButton(ctx, c, glyph, color) {
+  ctx.fillStyle = 'rgba(170, 110, 90, 0.18)';
+  ctx.beginPath();
+  ctx.arc(c.x, c.y + 3, c.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  ctx.beginPath();
+  ctx.ellipse(c.x, c.y - c.r * 0.5, c.r * 0.6, c.r * 0.22, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (glyph === 'gear') {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI) / 8;
+      const rr = i % 2 ? c.r * 0.42 : c.r * 0.6;
+      const x = c.x + Math.cos(a) * rr;
+      const y = c.y + Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, c.r * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    text(ctx, glyph, c.x, c.y + 1, c.r * 1.2, '#ffffff');
+  }
+}
+
 export function drawTitle(ctx, game) {
   drawPlainFloor(ctx, themeOf(game.stage));
   const L = TITLE_LAYOUT;
@@ -718,13 +929,24 @@ export function drawTitle(ctx, game) {
   }
   text(ctx, '찰떡방위대', W / 2, 168, 62);
   text(ctx, '곰팡이 군단으로부터 떡을 지켜라!', W / 2, 226, 19, TEXT_SOFT);
-  uiButton(ctx, L.settings, '설정', '#7fb5e8', 20);
+  roundIconButton(ctx, L.help, '?', '#8fd6bc'); // 도움말
+  roundIconButton(ctx, L.settings, 'gear', '#7fb5e8'); // 설정
   uiButton(ctx, L.closet, '꾸미기', '#f29bb8', 20);
   if (dailyReady(meta) || meta.cos.boxes + meta.cos.gold > 0) { // 받을 것이 있으면 빨간 점
     ctx.fillStyle = '#ff5a5a';
     ctx.beginPath();
     ctx.arc(L.closet.x + L.closet.w - 6, L.closet.y + 4, 9, 0, Math.PI * 2);
     ctx.fill();
+    if (meta.cos.opened === 0) { // 아직 한 번도 상자를 안 열었다면 버튼이 콩콩 뛰며 눈길을 끌어요
+      const k = (game.time * 1.4) % 1;
+      ctx.globalAlpha = 0.6 * (1 - k);
+      ctx.strokeStyle = '#ff7aa5';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(L.closet.x - 6 - k * 10, L.closet.y - 6 - k * 10, L.closet.w + 12 + k * 20, L.closet.h + 12 + k * 20, 32);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
   }
 
   // 스킨 고르기(열리지 않은 떡은 이름만 보이고 흑백)
@@ -744,43 +966,24 @@ export function drawTitle(ctx, game) {
   // 스테이지 고르기
   const maxStage = Math.min(CONFIG.stage.count, meta.cleared + 1);
   const stars = starsOf(meta, game.stage);
-  text(ctx, `스테이지 ${game.stage}`, W / 2, 528, 32, '#e07a5f');
-  drawStars(ctx, W / 2, 562, 8, stars);
-  text(ctx, `레벨 ${stageMaxLevel(game.stage)}까지  ·  ${themeOf(game.stage).name}`, W / 2, 586, 13, TEXT_SOFT, 'center', 'normal');
+  text(ctx, `스테이지 ${game.stage}`, W / 2, 546, 36, '#e07a5f');
+  drawStars(ctx, W / 2, 582, 9, stars);
+  text(ctx, `레벨 ${stageMaxLevel(game.stage)}까지  ·  ${themeOf(game.stage).name}`, W / 2, 606, 14, TEXT_SOFT, 'center', 'normal');
   ctx.globalAlpha = game.stage > 1 ? 1 : 0.35;
   arrowButton(ctx, L.stagePrev, -1);
   ctx.globalAlpha = game.stage < maxStage ? 1 : 0.35;
   arrowButton(ctx, L.stageNext, 1);
   ctx.globalAlpha = 1;
 
-  // 오늘의 떡 요리
-  const dish = DISHES[game.dishIndex];
-  const dOpen = dishOpen(meta, dish);
-  const d = L.dish;
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.beginPath();
-  ctx.roundRect(d.x, d.y, d.w, d.h, 26);
-  ctx.fill();
-  ctx.fillStyle = dOpen ? dish.color : '#d9cfc8';
-  ctx.beginPath();
-  ctx.arc(d.x + 28, d.y + d.h / 2, 14, 0, Math.PI * 2);
-  ctx.fill();
-  text(ctx, `오늘의 요리  ${dish.name}`, d.x + d.w / 2 + 14, d.y + 20, 17, dOpen ? TEXT : '#a4857a');
-  fitText(ctx, dOpen ? dish.desc : `스테이지 ${dish.unlock} 클리어하면 열려요 (요리 없이 시작)`, d.x + d.w / 2 + 14, d.y + 43, 12, dOpen ? TEXT_SOFT : '#d9785f', d.w - 70, 'center', 'normal');
-  arrowButton(ctx, L.dishPrev, -1);
-  arrowButton(ctx, L.dishNext, 1);
-
   const touch = game.input?.usingTouch;
   uiButton(ctx, L.start, touch ? '시작하기' : 'Enter  시작', locked ? '#cbb3a8' : '#ffb4a2', 24);
   const pts = pointsLeft(meta);
   uiButton(ctx, L.gear, pts > 0 ? `떡 장비 강화  ★${pts}` : '떡 장비 강화', pts > 0 ? '#f2b84b' : '#d9a86c', 21);
 
-  // 도움말 버튼
-  uiButton(ctx, L.help, '도움말', '#8fd6bc', 21);
   if (meta.cleared > 0) {
-    text(ctx, `클리어한 스테이지 ${meta.cleared} / ${CONFIG.stage.count}  ·  모은 별 ★${totalStars(meta)}  ·  장비 ${totalGearLevels(meta)}레벨`, W / 2, 916, 14, '#e8a594');
+    text(ctx, `클리어한 스테이지 ${meta.cleared} / ${CONFIG.stage.count}  ·  모은 별 ★${totalStars(meta)}  ·  장비 ${totalGearLevels(meta)}레벨`, W / 2, 900, 14, '#e8a594');
   } else {
-    text(ctx, '처음이라면 "도움말"을 먼저 눌러 보세요!', W / 2, 916, 15, TEXT_SOFT, 'center', 'normal');
+    text(ctx, '처음이라면 위쪽 ? 버튼을 눌러 보세요!', W / 2, 900, 15, TEXT_SOFT, 'center', 'normal');
   }
   if (game.toast) {
     ctx.fillStyle = 'rgba(107,79,69,0.92)';
@@ -805,6 +1008,7 @@ export function drawGame(ctx, game) {
   drawGems(ctx, game);
   drawItems(ctx, game);
   drawBossWarning(ctx, game);
+  drawHazards(ctx, game);
   drawEnemies(ctx, game);
   drawEnemyShots(ctx, game);
   drawPlayer(ctx, game);
@@ -815,6 +1019,7 @@ export function drawGame(ctx, game) {
   ctx.restore();
 
   drawAmbient(ctx, game.time, themeIndex(game.stage)); // 둥둥 떠다니는 가루
+  drawEdgeAlerts(ctx, game); // 화면 밖 알림(도둑 까치·불꽃 도깨비불)
 
   // 2) 화면 전체 색 효과
   if (game.flash) {

@@ -2,6 +2,7 @@
 import { audio } from './audio.js';
 import { haptics, vibSupported } from './haptics.js';
 import { W, H, TEXT_SOFT, text, button, toggle } from './uiKit.js';
+import { availableLangs, getLang, LANGS } from './i18n.js';
 
 const row = (i) => ({ x: 40, y: 140 + i * 78, w: 460, h: 62 });
 
@@ -14,6 +15,7 @@ export const SETTINGS_LAYOUT = {
   exportBtn: { x: 40, y: 600, w: 460, h: 62 },
   importBtn: { x: 40, y: 678, w: 460, h: 62 },
   back: { x: W / 2 - 130, y: 874, w: 260, h: 64 },
+  lang: { x: W - 150, y: 30, w: 122, h: 46 }, // 번역표가 채워진 언어가 둘 이상일 때만 나타나요
 };
 
 export function drawSettings(ctx, game) {
@@ -21,6 +23,7 @@ export function drawSettings(ctx, game) {
   ctx.fillStyle = '#fbeee4';
   ctx.fillRect(0, 0, W, H);
   text(ctx, '설정', W / 2, 64, 38);
+  if (availableLangs().length > 1) button(ctx, L.lang, LANGS.find((l) => l.id === getLang()).label, '#8fd6bc', 17);
 
   toggle(ctx, L.music, '음악', audio.musicOn);
   toggle(ctx, L.sfx, '효과음', audio.sfxOn);

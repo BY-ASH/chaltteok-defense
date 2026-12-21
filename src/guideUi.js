@@ -126,6 +126,30 @@ function iconWeapon(ctx, x, y, id, time) {
     ctx.arc(x - 6, y - 1, 3, 0, Math.PI * 2);
     ctx.arc(x + 7, y + 5, 2.5, 0, Math.PI * 2);
     ctx.fill();
+  } else if (id === 'sauce') {
+    ctx.fillStyle = '#c93f2b';
+    ctx.beginPath();
+    ctx.arc(x, y + 2, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.arc(x - 1, y, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(x - 9, y - 2, 18, 8, 4);
+    ctx.fill();
+  } else if (id === 'garae') {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.6 + Math.sin(time * 4) * 0.4);
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.roundRect(-20, -5, 40, 10, 5);
+    ctx.fill();
+    ctx.fillStyle = '#b9772f';
+    for (const dx of [-8, 0, 8]) ctx.fillRect(dx, -5, 3, 10);
+    ctx.restore();
   } else {
     ctx.save();
     ctx.translate(x, y);

@@ -5,19 +5,19 @@ import { Input } from './input.js';
 import { Pool } from './pool.js';
 import { SpatialGrid } from './collision.js';
 import { createCamera, snapCamera, updateCamera } from './camera.js';
-import { createPlayer, updatePlayer, checkPlayerHits, checkEnemyShots } from './player.js';
+import { createPlayer, updatePlayer, checkPlayerHits, checkEnemyShots, checkHazards } from './player.js';
 import {
-  makeEnemy, updateSpawning, updateEnemies, updateEnemyShots, spawnEnemy, clearAllEnemies,
+  makeEnemy, updateSpawning, updateEnemies, updateEnemyShots, updateHazards, spawnEnemy, clearAllEnemies,
 } from './enemies.js';
 import { makeBullet, updateWeapons, updateBullets } from './weapons/index.js';
 import { updateItems } from './items.js';
 import { updateEffects, addText, addSpark } from './effects.js';
-import { createGemPool, updateGems, xpNeeded, levelUpEffects } from './xp.js';
+import { createGemPool, updateGems, xpNeeded, levelUpEffects, spawnGem } from './xp.js';
 import { rollChoices, rollSkillChoices, rollSpecialChoices, applyUpgrade } from './upgrades.js';
 import { updateSkills, useSkill } from './skills/index.js';
-import { current, setStage, miniBossLevels } from './stage.js';
+import { current, setStage, miniBossLevels, parTime } from './stage.js';
 import {
-  buyGear, sellGear, resetGear, starsFor, grantClearBoxes, openBox, equipCosmetic, claimDaily, dailyReady, starsOf, pointsLeft, isStageOpen, skinOpen, dishOpen, DISHES, totalGearLevels,
+  buyGear, sellGear, resetGear, starsFor, grantClearBoxes, openBox, equipCosmetic, claimDaily, dailyReady, starsOf, pointsLeft, isStageOpen, skinOpen, totalGearLevels,
 } from './meta.js';
 import { decadeOf } from './stage.js';
 import { WORLD } from './world.js';
@@ -25,6 +25,8 @@ import { themeIndex } from './themes.js';
 import { STAGES_LAYOUT, drawStageSelect } from './stageUi.js';
 import { SETTINGS_LAYOUT, drawSettings } from './settingsUi.js';
 import { CLOSET_LAYOUT, drawCloset } from './closetUi.js';
+import { drawUnlock } from './unlockUi.js';
+import { availableLangs, getLang, setLang } from './i18n.js';
 import { haptics, setVibOn, vibSupported, vibrate } from './haptics.js';
 import { GEAR_LAYOUT, CLEAR_LAYOUT, drawGear, drawClear } from './gearUi.js';
 import {
@@ -82,7 +84,7 @@ const input = new Input(canvas);
 
 // ---------------- 게임 상태 ----------------
 const game = {
-  state: 'title', // title | stages | settings | closet | play | levelup | paused | clear | gear | gameover
+  state: 'title', // title | stages | settings | closet | unlock | play | levelup | paused | clear | gear | gameover
   time: 0, // 프로그램이 켜진 뒤 흐른 시간(애니메이션용)
   runTime: 0, // 이번 판에서 살아남은 시간(난이도·기록용)
   level: 1, // 경험치 레벨
@@ -109,13 +111,14 @@ const game = {
   clearInfo: null, // 클리어 화면에 보여줄 내용
   gearFrom: 'title', // 장비 화면에서 돌아갈 곳
   gearFlash: null,
+  unlockQueue: [], // 봉인이 풀린 스킨들(연출을 차례로 보여줘요)
+  unlockT0: 0,
   unbox: null, // 떡 상자를 여는 중 { item, isNew, gold, t0 }
   stagePage: 0, // 스테이지 고르기 화면에서 보고 있는 쪽(10스테이지씩)
   settingsFrom: 'title', // 설정 화면에서 돌아갈 곳
   toast: null, // 잠깐 뜨는 안내 { text, t }
   resetArm: 0, // 장비 전체 초기화를 한 번 눌렀을 때 남은 확인 시간
   showGear: loadShowGear(), // 장비를 떡에게 입혀서 보여줄지
-  dishIndex: 0, // 오늘의 떡 요리 고르기
   hits: 0, // 이번 판에서 맞은 횟수(별점 ★3 기준)
   hint: null, // 첫 플레이 안내 말풍선 { text, t }
   hintStep: 0,
@@ -124,7 +127,8 @@ const game = {
   player: createPlayer(null),
   enemies: new Pool(makeEnemy, PERF.enemyPoolSize),
   bullets: new Pool(makeBullet, PERF.bulletPoolSize),
-  eshots: [], // 도깨비불이 쏜 불꽃들
+  eshots: [], // 도깨비불·보스가 쏜 불꽃·포자·깃털들
+  hazards: [], // 보스의 위험 구역(경고 후 터지는 바닥 표시)
   gems: createGemPool(), // 경험치 구슬
   items: [],
   effects: [],
@@ -143,26 +147,27 @@ const game = {
 };
 
 game.stage = Math.max(1, Math.min(Math.min(CONFIG.stage.count, game.meta.cleared + 1), game.meta.stage));
-game.dishIndex = Math.max(0, DISHES.findIndex((d) => d.id === game.meta.dish));
 if (!skinOpen(game.meta, SKINS[game.skinIndex])) game.skinIndex = 0; // 봉인된 떡이 저장돼 있으면 기본 떡으로
 requestPersist(); // 브라우저에게 저장 공간을 지우지 말아 달라고 부탁
 saveMeta(game.meta); // 본 저장과 백업 저장을 맞춰 둬요
 
-// 지금 고른 요리(봉인이 안 풀렸으면 없음)
-function activeDish() {
-  const d = DISHES[game.dishIndex];
-  return d && dishOpen(game.meta, d) ? d : null;
+// 환영 선물: 처음 실행하면 꾸미기 상자를 하나 줘요(한 번만)
+if (!game.meta.welcome) {
+  game.meta.welcome = true;
+  game.meta.cos.boxes += 1;
+  saveMeta(game.meta);
+  game.welcomeToast = true;
 }
 
 function startRun() {
   setStage(game.stage);
-  game.player = createPlayer(game.meta, activeDish());
+  game.player = createPlayer(game.meta);
   game.hits = 0;
   game.hint = null;
   game.hintStep = 0;
-  game.meta.dish = DISHES[game.dishIndex].id;
   game.enemies.clear();
   game.eshots.length = 0;
+  game.hazards.length = 0;
   game.bullets.clear();
   game.gems.clear();
   game.effects.length = 0;
@@ -196,6 +201,14 @@ function startRun() {
   game.slowTimer = 0;
   input.cancelPointer();
   snapCamera(game.cam, game.player);
+  const O = CONFIG.xp.opening; // 처음 몇 스테이지: 시작하자마자 주변에 구슬을 깔아 줘서 바로 먹는 재미를 줘요
+  if (game.stage <= O.maxStage) {
+    for (let i = 0; i < O.startGems; i++) {
+      const a = (i / O.startGems) * Math.PI * 2 + Math.random();
+      const d = 90 + Math.random() * 110;
+      spawnGem(game, game.player.x + Math.cos(a) * d, game.player.y + Math.sin(a) * d, 1.5);
+    }
+  }
   game.state = 'play';
 }
 
@@ -221,10 +234,6 @@ function changeSkin(step) {
   game.skinIndex = (game.skinIndex + step + SKINS.length) % SKINS.length;
   const sk = SKINS[game.skinIndex];
   if (skinOpen(game.meta, sk)) saveSkinId(sk.id); // 봉인된 떡은 구경만 하고 저장하진 않아요
-}
-
-function changeDish(step) {
-  game.dishIndex = (game.dishIndex + step + DISHES.length) % DISHES.length;
 }
 
 function say(text, secs = 2.6) {
@@ -279,11 +288,15 @@ function updateMusic() {
   if (s === 'gameover') setMusic(null);
   else if (s === 'play' || s === 'levelup' || s === 'paused') {
     setMusic(game.boss && game.boss.alive ? 'boss' : stageTrack(game.stage), s !== 'play'); // 보스가 있으면 보스곡, 아니면 배경 테마별 곡
-  } else setMusic('main', s === 'gear' || s === 'clear' || s === 'settings' || s === 'stages' || s === 'closet');
+  } else setMusic('main', s === 'gear' || s === 'clear' || s === 'settings' || s === 'stages' || s === 'closet' || s === 'unlock');
 }
 
 function updateTitle() {
   if (input.clicks.length) sfx('click');
+  if (game.welcomeToast) {
+    game.welcomeToast = false;
+    say('환영해요! 선물 상자가 도착했어요. 위쪽 "꾸미기"에서 열어 보세요', 6);
+  }
   if (game.guide) {
     updateGuide();
     return;
@@ -299,14 +312,11 @@ function updateTitle() {
     else if (hitCircle(c, TITLE_LAYOUT.stagePrev)) changeStage(-1);
     else if (hitCircle(c, TITLE_LAYOUT.stageNext)) changeStage(1);
     else if (hitRect(c, TITLE_LAYOUT.stageJump)) openStages();
-    else if (hitCircle(c, TITLE_LAYOUT.dishPrev)) changeDish(-1);
-    else if (hitCircle(c, TITLE_LAYOUT.dishNext)) changeDish(1);
-    else if (hitRect(c, TITLE_LAYOUT.dish)) changeDish(1);
-    else if (hitRect(c, TITLE_LAYOUT.settings)) openSettings('title');
+    else if (hitCircle(c, TITLE_LAYOUT.settings)) openSettings('title');
     else if (hitRect(c, TITLE_LAYOUT.closet)) openCloset();
     else if (hitRect(c, TITLE_LAYOUT.gear)) openGear('title');
     else if (hitRect(c, TITLE_LAYOUT.start)) start = true;
-    else if (hitRect(c, TITLE_LAYOUT.help)) game.guide = { kind: 'quick', page: 0 };
+    else if (hitCircle(c, TITLE_LAYOUT.help)) game.guide = { kind: 'quick', page: 0 };
   }
   if (game.guide || game.state !== 'title') return; // 방금 다른 화면을 열었으면 이번 프레임엔 시작하지 않아요
   if (start) {
@@ -426,7 +436,6 @@ function restoreBackupCode() {
   Object.assign(game.meta, m);
   saveMeta(game.meta);
   game.stage = Math.max(1, Math.min(game.meta.cleared + 1, game.meta.stage));
-  game.dishIndex = Math.max(0, DISHES.findIndex((d) => d.id === game.meta.dish));
   if (!skinOpen(game.meta, SKINS[game.skinIndex])) game.skinIndex = 0;
   say('기록을 되살렸어요!', 3);
 }
@@ -436,7 +445,10 @@ function updateSettings() {
   let back = input.wasPressed('Escape');
   for (const c of input.clicks) {
     if (hitRect(c, L.back)) back = true;
-    else if (hitRect(c, L.music)) setMusicOn(!audio.musicOn);
+    else if (availableLangs().length > 1 && hitRect(c, L.lang)) { // 언어 바꾸기(번역표가 채워진 언어끼리 돌아가요)
+      const list = availableLangs();
+      setLang(list[(list.findIndex((x) => x.id === getLang()) + 1) % list.length].id);
+    } else if (hitRect(c, L.music)) setMusicOn(!audio.musicOn);
     else if (hitRect(c, L.sfx)) {
       setSfxOn(!audio.sfxOn);
       sfx('click');
@@ -522,6 +534,7 @@ function updatePlay(dt) {
   updateSpawning(game, dt);
   updateEnemies(game, dt);
   updateEnemyShots(game, dt);
+  updateHazards(game, dt);
   game.enemies.sweep();
 
   rebuildGrid();
@@ -529,6 +542,7 @@ function updatePlay(dt) {
   updateBullets(game, dt);
   checkPlayerHits(game);
   checkEnemyShots(game);
+  checkHazards(game);
   updateItems(game, dt);
   game.enemies.sweep();
   game.bullets.sweep();
@@ -594,19 +608,45 @@ function finishStage() {
   saveMeta(m);
   recordProgress();
   clearAllEnemies(game);
-  // 이번에 새로 열린 스킨·요리
+  // 이번에 새로 열린 스킨(화려한 봉인 해제 연출을 먼저 보여줘요)
   const unlocks = [];
-  for (const sk of SKINS) if (sk.unlock > openedBefore && sk.unlock <= m.cleared) unlocks.push(`새 떡이 열렸어요: ${sk.name}!`);
-  for (const dish of DISHES) if (dish.unlock > openedBefore && dish.unlock <= m.cleared) unlocks.push(`새 요리가 열렸어요: ${dish.name}!`);
+  game.unlockQueue = SKINS.filter((sk) => sk.unlock > openedBefore && sk.unlock <= m.cleared);
+  for (const sk of game.unlockQueue) unlocks.push(`새 떡이 열렸어요: ${sk.name}!`);
   game.clearInfo = {
     stage, stars, oldStars, gained, ending, level: game.level, time: game.runTime, kills: game.kills, hits: game.hits,
-    parTime: CONFIG.stage.parTime[d], parHits: CONFIG.stage.parHits[d], unlocks, boxes, t0: game.time,
+    parTime: parTime(stage), parHits: CONFIG.stage.parHits[d], unlocks, boxes, t0: game.time,
   };
   endTutorial();
   sfx('levelup');
   vibrate([60, 60, 60, 60, 160]);
-  game.state = 'clear';
+  if (game.unlockQueue.length) startUnlockFx();
+  else game.state = 'clear';
   input.cancelPointer();
+}
+
+// 스킨 봉인 해제 연출 시작(소리·진동은 '번쩍'하는 순간에 맞춰요)
+function startUnlockFx() {
+  game.unlockT0 = game.time;
+  game.unlockSfx = false;
+  game.state = 'unlock';
+}
+
+function updateUnlock() {
+  const age = game.time - game.unlockT0;
+  if (!game.unlockSfx && age > 1.1) {
+    game.unlockSfx = true;
+    sfx('unlock');
+    vibrate([40, 40, 40, 40, 120]);
+  }
+  if (age > 2.2 && (input.clicks.length || input.wasPressed('Enter', 'Space', 'Escape'))) {
+    game.unlockQueue.shift();
+    input.cancelPointer();
+    if (game.unlockQueue.length) startUnlockFx();
+    else {
+      game.state = 'clear';
+      game.clearInfo.t0 = game.time; // 클리어 화면의 별 연출은 이때부터
+    }
+  }
 }
 
 // 첫 플레이 안내는 한 판을 마치면 끝나요
@@ -865,6 +905,7 @@ function frame(now) {
     case 'stages': updateStages(); break;
     case 'settings': updateSettings(); break;
     case 'closet': updateCloset(); break;
+    case 'unlock': updateUnlock(); break;
     case 'gear': updateGear(dt); break;
     case 'gameover': updateGameOver(); break;
     default: break;
@@ -880,6 +921,7 @@ function frame(now) {
   else if (game.state === 'stages') drawStageSelect(ctx, game);
   else if (game.state === 'settings') drawSettings(ctx, game);
   else if (game.state === 'closet') drawCloset(ctx, game);
+  else if (game.state === 'unlock') drawUnlock(ctx, game);
   else {
     drawGame(ctx, game);
     if (game.state === 'clear') drawClear(ctx, game);
@@ -893,6 +935,37 @@ requestAnimationFrame(frame);
 
 // 개발 중 확인용: 주소 끝에 ?debug 를 붙이면 콘솔에서 game 으로 상태를 볼 수 있고,
 // 화면 없이 게임 규칙만 한 걸음씩 돌려 볼 수도 있어요(예: __dbg.step(1/60))
+// ---------------- 뒤로 가기(안드로이드 뒤로 버튼·브라우저 뒤로) ----------------
+//  게임 중이면 일시정지, 일시정지 중이면 계속하기, 다른 화면이면 한 단계 뒤로, 시작 화면에서는 두 번 눌러야 종료돼요.
+let backArmedAt = -9999;
+history.replaceState({ chal: 0 }, '');
+history.pushState({ chal: 1 }, '');
+
+function pressKey(code) {
+  window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code }));
+  setTimeout(() => window.dispatchEvent(new KeyboardEvent('keyup', { code, key: code })), 60);
+}
+
+window.addEventListener('popstate', () => {
+  const s = game.state;
+  if (s === 'title' && !game.guide) {
+    if (performance.now() - backArmedAt < 2000) {
+      history.back(); // 두 번째: 정말 나가요
+      return;
+    }
+    backArmedAt = performance.now();
+    say('한 번 더 누르면 종료돼요', 2);
+    history.pushState({ chal: 1 }, '');
+    return;
+  }
+  history.pushState({ chal: 1 }, ''); // 다음 뒤로 가기도 가로채요
+  if (s === 'play') game.state = 'paused';
+  else if (s === 'paused') game.state = 'play';
+  else if (s === 'levelup') return; // 카드를 고르는 중에는 무시
+  else pressKey('Escape'); // 설정·장비·꾸미기·스테이지 고르기·도움말 …: 기존 '뒤로' 동작
+  input.cancelPointer();
+});
+
 if (DEBUG) {
   window.game = game;
   window.__dbg = { startRun, step: (dt) => updatePlay(dt), chooseCard, levelUpStep: (dt) => updateLevelUp(dt), finishStage };

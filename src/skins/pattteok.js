@@ -17,8 +17,8 @@ export default {
 
   draw(ctx, x, y, r, s) {
     const { cy } = drawTtokBody(ctx, x, y, r, {
-      body: '#ffdbe1',
-      shade: '#f6c0ca',
+      body: '#ffe0e6',
+      shade: '#f8c8d2',
       shape: 'round',
       squash: s.squash,
       walk: s.walk,

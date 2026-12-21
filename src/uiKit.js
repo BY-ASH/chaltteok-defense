@@ -1,6 +1,8 @@
 // 화면들이 함께 쓰는 그리기 도구: 글자, 말랑한 버튼, 켜기/끄기 알약, 별, 자물쇠
 import { CONFIG } from './config.js';
 
+import { t as tr } from './i18n.js';
+
 export const W = CONFIG.view.width;
 export const H = CONFIG.view.height;
 export const FONT = '"Jua", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
@@ -12,7 +14,7 @@ export function text(ctx, str, x, y, size, color = TEXT, align = 'center', weigh
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
-  ctx.fillText(str, x, y);
+  ctx.fillText(tr(str), x, y);
 }
 
 export function veil(ctx, alpha = 0.55) {
@@ -86,7 +88,7 @@ export function drawLock(ctx, x, y, s, color = '#a4857a') {
 export function fitText(ctx, str, x, y, size, color, maxW, align = 'left', weight = 'bold') {
   let s = size;
   ctx.font = `${s}px ${FONT}`;
-  while (s > 9 && ctx.measureText(str).width > maxW) {
+  while (s > 9 && ctx.measureText(tr(str)).width > maxW) {
     s -= 1;
     ctx.font = `${s}px ${FONT}`;
   }

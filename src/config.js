@@ -64,7 +64,7 @@ export const CONFIG = {
   //  새 무기 추가: src/weapons/ 에 파일 하나(update/draw) + src/weapons/index.js 에 등록 + 여기에 항목.
   weapons: {
     maxLevel: 5,
-    startWeapons: ['skewer'], // 처음부터 가진 무기
+    startWeapons: ['skewer'], // 처음부터 가진 무기(떡꼬치로 고정, 나머지 5종은 레벨업 카드로 얻어요)
     guaranteeUntilLevel: 4, // 이 레벨까지는 레벨업 카드 첫 장을 꼭 무기 카드로(무기를 일찍 만나게)
 
     // 떡꼬치: 가장 가까운 곰팡이를 향해 알갱이를 쏴요(기본 무기)
@@ -98,6 +98,7 @@ export const CONFIG = {
     // 식혜 웅덩이: 곰팡이 위에 웅덩이를 던져요. 안에 있으면 느려지고 조금씩 아파요(무리에게 강함)
     sikhye: {
       name: '식혜 웅덩이',
+      short: '식혜',
       desc: '웅덩이로 곰팡이를 느리게 + 피해',
       color: '#e3b77f',
       radius: [62, 70, 78, 86, 100], // 웅덩이 크기
@@ -111,8 +112,39 @@ export const CONFIG = {
     },
 
     // 송편 부메랑: 곰팡이 쪽으로 날아갔다가 돌아오며 길 위의 곰팡이를 모두 뚫어요(줄지어 선 적에게 강함)
+    // 떡볶이 소스: 매운 소스 덩어리를 던져요. 터지면서 주변을 때리고, 맞은 적은 한동안 불타요(지속 피해)
+    sauce: {
+      name: '떡볶이 소스',
+      short: '소스',
+      desc: '매운 소스를 던져 터뜨리고 적을 불태워요',
+      color: '#ff6f4d',
+      damage: [14, 17, 20, 24, 28], // 터질 때 피해
+      radius: [52, 56, 60, 66, 74], // 터지는 크기
+      count: [1, 1, 2, 2, 3], // 한 번에 던지는 소스 덩어리 수
+      cooldown: [2.8, 2.6, 2.4, 2.2, 2.0],
+      burnDps: [5, 6, 8, 10, 13], // 불타는 동안 초당 피해
+      burnTime: 3, // 불타는 시간
+      throwRange: 430,
+      flight: 0.45, // 날아가는 시간
+    },
+
+    // 가래떡 구이: 구운 가래떡을 크게 휘둘러 가까운 적을 쓸어요(레벨 5는 두 번 휘둘러요)
+    garae: {
+      name: '가래떡 구이',
+      short: '가래',
+      desc: '구운 가래떡을 휘둘러 가까운 적을 쓸어요',
+      color: '#f1d9a8',
+      damage: [26, 31, 36, 42, 50],
+      reach: [112, 122, 132, 144, 158], // 휘두르는 거리
+      arc: [0.75, 0.85, 0.95, 1.05, 1.15], // 휘두르는 폭(한쪽 반각, 라디안)
+      cooldown: [1.7, 1.6, 1.5, 1.4, 1.3],
+      swings: [1, 1, 1, 1, 2],
+      push: 36, // 맞은 적이 밀려나는 거리
+    },
+
     songpyeon: {
       name: '송편 부메랑',
+      short: '송편',
       desc: '날아갔다 돌아오며 모두 뚫음',
       color: '#b5ead7',
       count: [1, 1, 2, 2, 3], // 한 번에 던지는 수
@@ -301,7 +333,7 @@ export const CONFIG = {
       color: '#c9b9aa', shade: '#ae9d8e', spot: '#f3b8c2', startTime: 999999, xp: 0, weight: 0, weightPerStep: 0,
     },
     staleboss: {
-      name: '돌떡 대왕', faction: 'stale', isBoss: true, behavior: 'chase', radius: 66, speed: 38, hp: 1900, damage: 28,
+      name: '돌떡 대왕', faction: 'stale', isBoss: true, behavior: 'chase', radius: 66, speed: 38, hp: 1500, damage: 28,
       color: '#d4c9b6', shade: '#b9ac96', spot: '#8f836f', startTime: 999999, xp: 0, weight: 0, weightPerStep: 0,
     },
     stalemini: {
@@ -376,6 +408,8 @@ export const CONFIG = {
     hpPerStage: 0.065,
     speedPerStage: 0.005,
     damagePerStage: 0.018,
+    earlyXp: [0.8, 0.9, 1.0], // 1·2·3스테이지는 레벨이 더 빨리 올라서 짧게(약 2~3분) 끝나요
+    parTimeEarly: [140, 170, 200], // 1·2·3스테이지의 ★2 기준 시간(초)
     easing: [0.75, 0.9, 1, 1, 1], // 묶음마다 적 체력·공격력 배율(처음 스테이지는 부드럽게)
     // 곰팡이(적) 수 배율: 1스테이지 [첫 값] → 마지막 스테이지 [끝 값]로 서서히 줄어요(평균 약 1.3배)
     countMul: [1.5, 1.1],
@@ -410,10 +444,23 @@ export const CONFIG = {
     damageByDecade: [0.7, 0.85, 1, 1, 1], // 묶음마다 보스 공격력 배율
     hpPerMini: 0.12, // 작은 왕곰팡이가 한 스테이지에서 나올 때마다 체력 +12%
     bannerTime: 3, // 등장·처치 안내 글자 시간
-    spawnSlow: 1.6, // 보스가 있는 동안 일반 곰팡이 등장 간격 배율(1보다 크면 덜 나옴)
+    spawnSlow: 2.2, // 보스가 있는 동안 일반 적 등장 간격 배율(1보다 크면 덜 나옴)
     bombFraction: 0.12, // 폭탄 아이템이 깎는 보스 체력 비율(한 방에 안 죽게)
     summon: { every: 6, count: 4, type: 'blob' }, // 스테이지 보스 졸개 소환
     charge: { every: 9, telegraph: 1.0, duration: 0.7, speed: 420 }, // 스테이지 보스 돌진(먼저 빨간 경고가 떠요)
+    // 보스 고유 기술(진영마다 하나씩). 모든 기술은 먼저 경고(바닥 표시·몸 빛남)가 떠서 피할 틈이 있어요.
+    //  every: 기술을 쓰는 간격(초), cast: 쓰기 전 힘을 모으는 시간. damage 는 보스 공격력에 대한 배율.
+    skills: {
+      mold: { id: 'sporeburst', name: '포자 폭발', every: 10, cast: 0.9, rings: 2, count: 14, speed: 150, damage: 0.5 },
+      rat: { id: 'ratwave', name: '쥐떼 행렬', every: 11, cast: 1.0, warn: 1.3, count: 9, band: 80, speed: 330 },
+      stale: {
+        id: 'slam', name: '내리치기', every: 9, cast: 0.9, slams: 3, radius: 150, warn: 1.0, damage: 1.4,
+        armorEvery: 22, armorTime: 4.5, armorMul: 0.3, vulnTime: 2.2, vulnMul: 1.4, // 돌 갑옷(피해 감소) → 깨진 틈(피해 증가)
+      },
+      magpie: { id: 'feathers', name: '깃털 폭풍', every: 9, cast: 0.8, volleys: 2, count: 9, spread: 1.1, speed: 250, damage: 0.5, stealEvery: 3, stealShare: 0.35 },
+      wisp: { id: 'firerain', name: '불꽃 비', every: 10, cast: 1.0, count: 9, warn: 1.1, radius: 58, spread: 330, damage: 1.1 },
+    },
+    miniSkill: { everyMul: 1.5, countMul: 0.6 }, // 작은 보스는 덜 자주, 더 적게
     mini: {
       summon: { every: 9, count: 2, type: 'blob' },
       charge: { every: 11, telegraph: 1.0, duration: 0.6, speed: 360 },
@@ -438,6 +485,8 @@ export const CONFIG = {
     gemSpeed: 560, // 끌려올 때 속도
     maxGems: 260, // 맵에 동시에 있을 수 있는 구슬 수(넘으면 바로 경험치로 들어와요)
     gemRadius: 7,
+    // 처음 몇 스테이지의 첫 30초: 구슬을 더 많이 줘서 첫 레벨업이 빨리 와요(손맛)
+    opening: { maxStage: 3, time: 30, mul: 1.8, startGems: 6 },
   },
 
   // ---------------- 아이템 ----------------
@@ -723,17 +772,6 @@ export const CONFIG = {
       { id: 'wings', name: '별빛 날개', rarity: 'epic', pos: 'back' },
     ],
   },
-
-  // ---------------- 오늘의 떡 요리(스테이지를 시작하기 전에 고르는 도시락) ----------------
-  //  unlock: 이 스테이지를 클리어하면 열려요. 한 판 동안만 붙는 작은 효과예요.
-  dishes: [
-    { id: 'tteokguk', name: '떡국', unlock: 0, desc: '최대 체력 +25 · 보호막 15%', hp: 25, barrierPct: 15, color: '#fff3d6' },
-    { id: 'tteokbokki', name: '떡볶이', unlock: 2, desc: '공격력 +12% · 치명타 +5%', dmg: 12, crit: 5, color: '#ff8a6a' },
-    { id: 'kkultteok', name: '꿀떡', unlock: 5, desc: '경험치 +15%', xp: 15, color: '#f6d27a' },
-    { id: 'injeolmi', name: '인절미', unlock: 10, desc: '이동 속도 +8% · 획득 범위 +20', speedPct: 8, pickup: 20, color: '#e9c98d' },
-    { id: 'sirutteok', name: '시루떡', unlock: 18, desc: '받는 피해 -6% · 체력 회복 +0.3/초', armor: 6, regen: 0.3, color: '#e7a4a4' },
-    { id: 'yaksik', name: '약식', unlock: 25, desc: '체력 회복 +0.6/초 · 최대 체력 +10', regen: 0.6, hp: 10, color: '#a98a6c' },
-  ],
 
   // ---------------- 소리(직접 합성한 음악·효과음: 저작권 걱정 없음) ----------------
   //  음악과 효과음은 외부 파일 없이 브라우저가 코드로 만들어 내요. 각각 켜기/끄기가 있어요.

@@ -348,6 +348,15 @@ const SFX = {
   skillFrost: { gap: 0.2, play: () => { noise(0.5, 0.18, 5000, 'highpass'); arp([96, 91, 88, 84], 0.06, 'sine', 0.2); } },
   boomSmall: { gap: 0.06, play: () => { tone(140, 0.16, 'sine', 0.28, 60); noise(0.12, 0.18, 1200); } },
   zap: { gap: 0.05, play: () => { noise(0.1, 0.2, 3500, 'highpass'); tone(900, 0.1, 'sawtooth', 0.1, 150); } },
+  alert: { gap: 0.35, play: () => { tone(880, 0.09, 'triangle', 0.22); tone(1175, 0.12, 'triangle', 0.22, 0, 0.1); } },
+  unlock: {
+    gap: 0.3,
+    play: () => {
+      arp([72, 76, 79, 84, 88, 91, 96], 0.07, 'triangle', 0.24);
+      noise(0.6, 0.1, 6000, 'highpass', 0.3);
+      tone(hz(60), 0.9, 'sine', 0.2, 0, 0.1);
+    },
+  },
   bossAppear: {
     gap: 0.5,
     play: () => {

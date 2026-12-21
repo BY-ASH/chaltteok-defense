@@ -64,12 +64,12 @@ function clipBody(ctx, x, cy, rx, ry, round) {
 export const NEW_SKINS = [
   makeSkin({
     id: 'injeolmi', name: '인절미', unlock: 10, description: '고소한 콩고물을 뿌린 떡',
-    body: '#ecd29a', shade: '#d9b672', dust: '#fff3cf', dots: scatter(9, 11, '#fff0c4', 0.035, 0.03),
+    body: '#f4e1b0', shade: '#e4cb8f', dust: '#fff3cf', dots: scatter(9, 11, '#fff0c4', 0.035, 0.03),
     bullet: '#d9b672',
   }),
   makeSkin({
     id: 'kkultteok', name: '꿀떡', unlock: 15, description: '달콤한 꿀이 흘러내리는 떡',
-    body: '#fbe3a2', shade: '#eec468', dots: scatter(5, 23, '#f2b43f', 0.05, 0.04),
+    body: '#ffedb8', shade: '#f5d284', dots: scatter(5, 23, '#f2b43f', 0.05, 0.04),
     bullet: '#f2b43f',
     topping(ctx, x, cy, r, rx, ry) { // 위에서 흘러내리는 꿀
       ctx.fillStyle = '#f2b43f';
@@ -92,7 +92,7 @@ export const NEW_SKINS = [
   }),
   makeSkin({
     id: 'songpyeon', name: '송편', unlock: 20, description: '솔잎 향이 나는 반달 떡',
-    body: '#d4ecc8', shade: '#b8d9a8', bullet: '#a6cc96', bulletShape: 'moon',
+    body: '#e0f2d4', shade: '#c6e2b6', bullet: '#a6cc96', bulletShape: 'moon',
     topping(ctx, x, cy, r, rx, ry) { // 꼭꼭 눌러 빚은 가장자리 + 솔잎
       ctx.strokeStyle = '#a6cc96';
       ctx.lineWidth = r * 0.09;
@@ -146,7 +146,7 @@ export const NEW_SKINS = [
   }),
   makeSkin({
     id: 'baram', name: '바람떡', unlock: 30, description: '속이 빈 폭신한 분홍 떡',
-    body: '#ffe0ec', shade: '#f7bdd2', dust: '#ffffff', bullet: '#ffb0cc',
+    body: '#ffe6f0', shade: '#fac8dc', dust: '#ffffff', bullet: '#ffb0cc',
     topping(ctx, x, cy, r, rx, ry) { // 반짝이는 큰 윤기 + 꽃무늬
       ctx.fillStyle = 'rgba(255,255,255,0.7)';
       for (const [dx, dy, s] of [[-0.55, 0.45, 0.07], [0.6, 0.38, 0.06], [0.05, 0.62, 0.05]]) {
@@ -161,15 +161,15 @@ export const NEW_SKINS = [
   }),
   makeSkin({
     id: 'kongchal', name: '콩찰떡', unlock: 35, description: '검은콩이 콕콕 박힌 보랏빛 떡',
-    body: '#e6d9f4', shade: '#cdbbe6', dots: scatter(11, 5, '#6e4b8f', 0.085, 0.06), bullet: '#6e4b8f',
+    body: '#ece2f8', shade: '#d9c8ee', dots: scatter(11, 5, '#6e4b8f', 0.085, 0.06), bullet: '#6e4b8f',
   }),
   makeSkin({
     id: 'heukimja', name: '흑임자떡', unlock: 40, description: '고소한 깨가 가득한 떡',
-    body: '#bcb2c9', shade: '#a094b3', dots: scatter(14, 9, '#463d52', 0.04, 0.025).concat(scatter(5, 31, '#f5f0fa', 0.035, 0.022)), bullet: '#463d52',
+    body: '#cfc6db', shade: '#b8accb', dots: scatter(14, 9, '#463d52', 0.04, 0.025).concat(scatter(5, 31, '#f5f0fa', 0.035, 0.022)), bullet: '#463d52',
   }),
   makeSkin({
     id: 'rainbow', name: '무지개떡', unlock: 45, description: '알록달록 줄무늬 네모 떡', shape: 'square',
-    body: '#ffe1d6', shade: '#f0c4b4', bullet: '#ffb3b3', bulletShape: 'star',
+    body: '#ffeadf', shade: '#f5cfc1', bullet: '#ffb3b3', bulletShape: 'star',
     topping(ctx, x, cy, r, rx, ry) {
       const cols = ['#ffb3b3', '#ffd9a0', '#fff3a8', '#c8ecb5', '#b5d8ff'];
       ctx.save();

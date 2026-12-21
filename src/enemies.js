@@ -34,12 +34,16 @@ export function makeEnemy() {
     skillCD: 0, // 스킬(거대 떡)에 또 맞기까지 남은 시간
     stunT: 0, // 떡메치기·서리 폭풍에 맞아 멈춰 있는 남은 시간
     frostT: 0, // 얼어붙은 모습으로 그리는 남은 시간
+    burnT: 0, burnDmg: 0, burnTick: 0, // 불타는 남은 시간 · 한 번에 받는 피해 · 다음 피해까지
     phase: 0, // 말랑말랑 흔들림용
     entered: false, // 화면 안으로 한 번이라도 들어왔는지
     aiT: 0, aiState: 'orbit', ang: 0, // 까치(빙빙 돌다 급강하)·도둑 까치 행동용
     carry: 0, // 도둑 까치가 훔친 경험치(쓰러뜨리면 돌려줘요)
     shotT: 0, // 도깨비불이 다음 불꽃을 쏘기까지
     summonType: 'blob', // 보스가 부르는 졸개 종류
+    warn: false, warned: false, // 불꽃을 쏘기 직전 경고(도깨비불)
+    skillId: '', skillT: 0, casts: 0, carry2: 0, // 보스 고유 기술
+    armorT: 0, armorCD: 0, vulnT: 0, // 돌떡 대왕의 돌 갑옷
   };
 }
 
@@ -97,9 +101,12 @@ export function spawnEnemy(game, typeId) {
   e.skillCD = 0;
   e.stunT = 0;
   e.frostT = 0;
+  e.burnT = 0;
   e.phase = Math.random() * Math.PI * 2;
   e.entered = false;
   e.carry = 0;
+  e.warn = false;
+  e.warned = false;
   e.aiT = 1.2 + Math.random() * 1.6;
   e.aiState = e.behavior === 'thief' ? 'player' : 'orbit';
   e.ang = Math.atan2(e.y - game.player.y, e.x - game.player.x);
@@ -156,12 +163,20 @@ export function spawnBoss(game, kind = 'stage') {
   e.maxHp = e.hp = t.hp * grow * enemyHpMultiplier(0, game.level);
   e.damage = t.damage * enemyDamageMultiplier(game.level) * BOSS.damageByDecade[decadeOf(current.stage)];
   e.flash = 0;
-  e.orbCD = e.boomCD = e.slowT = e.skillCD = e.stunT = e.frostT = 0;
+  e.orbCD = e.boomCD = e.slowT = e.skillCD = e.stunT = e.frostT = e.burnT = 0;
   e.phase = 0;
   e.entered = true;
   e.bossState = 'chase';
   e.stateT = 0;
   const cfg = mini ? BOSS.mini : BOSS;
+  const sk = BOSS.skills[fac.id];
+  e.skillId = sk ? sk.id : '';
+  e.skillT = sk ? sk.every * 0.6 * (mini ? BOSS.miniSkill.everyMul : 1) : 999;
+  e.casts = 0;
+  e.carry = 0;
+  e.armorT = 0;
+  e.vulnT = 0;
+  e.armorCD = sk && sk.armorEvery && !mini ? sk.armorEvery * 0.7 : 999;
   e.summonT = cfg.summon.every * 0.6;
   e.chargeT = cfg.charge.every * 0.8;
   game.boss = e;
@@ -187,6 +202,8 @@ function updateBoss(game, e, dt, slow) {
     e.y += (dy / d) * e.speed * dt * slow;
     e.summonT -= dt;
     e.chargeT -= dt;
+    e.skillT -= dt;
+    updateArmor(game, e, dt);
     if (e.summonT <= 0) {
       e.summonT = B.summon.every;
       for (let i = 0; i < B.summon.count; i++) {
@@ -202,6 +219,19 @@ function updateBoss(game, e, dt, slow) {
       e.bossState = 'telegraph';
       e.stateT = B.charge.telegraph;
       sfx('bossWarn');
+    } else if (e.skillT <= 0 && e.skillId) { // 고유 기술: 제자리에서 힘을 모은 뒤 발동
+      e.bossState = 'cast';
+      e.stateT = BOSS.skills[factionIdOf(e)].cast;
+      sfx('bossWarn');
+    }
+  } else if (e.bossState === 'cast') {
+    e.stateT -= dt;
+    updateArmor(game, e, dt);
+    if (e.stateT <= 0) {
+      fireBossSkill(game, e);
+      e.bossState = 'chase';
+      const sk = BOSS.skills[factionIdOf(e)];
+      e.skillT = sk.every * (e.mini ? BOSS.miniSkill.everyMul : 1);
     }
   } else if (e.bossState === 'telegraph') {
     // 경고 동안 떡 쪽을 조준(마지막 0.25초는 방향 고정 → 피할 틈)
@@ -247,6 +277,13 @@ function onBossKilled(game, e) {
   if (BOSS.healDrop) {
     game.items.push({ type: 'heal', x: e.x, y: e.y, r: CONFIG.items.radius, life: CONFIG.items.lifeTime * 2, age: 0 });
   }
+  if (e.carry > 0) { // 까치 대장이 빨아들인 구슬을 돌려줘요
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      spawnGem(game, e.x + Math.cos(a) * 50, e.y + Math.sin(a) * 50, e.carry / 10);
+    }
+    e.carry = 0;
+  }
   addRing(game, e.x, e.y, mini ? 160 : 220, '#ffcf8a');
   sfx('bossDie');
   if (mini) {
@@ -280,6 +317,16 @@ export function updateEnemies(game, dt) {
     if (e.slowT > 0) e.slowT -= dt;
     if (e.skillCD > 0) e.skillCD -= dt;
     if (e.frostT > 0) e.frostT -= dt;
+    if (e.burnT > 0) { // 불타는 중: 0.5초마다 피해(멈춰 있어도 계속 타요)
+      e.burnT -= dt;
+      e.burnTick -= dt;
+      if (e.burnTick <= 0) {
+        e.burnTick += 0.5;
+        if (Math.random() < 0.6) addSpark(game, e.x + (Math.random() - 0.5) * e.r, e.y - e.r * 0.4, '#ff8a5c', 1, 40, 2.8, 0.4);
+        damageEnemy(game, e, e.burnDmg);
+        if (!e.alive) continue;
+      }
+    }
     if (e.stunT > 0) {
       e.stunT -= dt;
       continue; // 떡메치기에 맞아 잠깐 멈춤
@@ -378,7 +425,10 @@ export function updateEnemies(game, dt) {
               }
               e.aiState = 'player';
               e.aiT = 0;
-              if (e.carry > 0) addText(game, e.x, e.y - e.r - 8, '구슬 도둑!', '#7a6d8c');
+              if (e.carry > 0) {
+                addText(game, e.x, e.y - e.r - 8, '구슬 도둑!', '#7a6d8c');
+                sfx('alert');
+              }
             }
           }
         }
@@ -395,8 +445,15 @@ export function updateEnemies(game, dt) {
           my = (dx / d) * e.speed * 0.7;
         }
         e.shotT -= dt;
+        e.warn = e.shotT < 0.6 && d < 640; // 쏘기 직전: 몸이 부풀며 깜빡이고 경고 표시가 떠요
+        if (e.warn && !e.warned) {
+          e.warned = true;
+          if (inView(game.cam, e.x, e.y, 40)) sfx('alert');
+        }
         if (e.shotT <= 0 && d < 640 && inView(game.cam, e.x, e.y, 40)) {
           e.shotT = S.every * (0.8 + Math.random() * 0.4);
+          e.warned = false;
+          e.warn = false;
           fireShot(game, e, dx / d, dy / d, S);
         }
       }
@@ -437,6 +494,11 @@ export function damageEnemy(game, e, amount) {
     if (pl.crit > 0 && Math.random() < pl.crit) amount *= pl.critMul; // 치명타(기본 2배)
     if (pl.bigMul !== 1 && (e.boss || e.r >= 18)) amount *= pl.bigMul; // 곰팡이 사냥꾼
     if (pl.spicyTimer > 0) amount *= CONFIG.items.types.tteokbokki.damageMul; // 떡볶이 매운맛
+  }
+  if (e.boss) { // 돌떡 대왕: 돌 갑옷 중엔 피해가 줄고, 갑옷이 깨진 틈엔 더 아파요
+    const sk = BOSS.skills.stale;
+    if (e.armorT > 0) amount *= sk.armorMul;
+    else if (e.vulnT > 0) amount *= sk.vulnMul;
   }
   e.hp -= amount;
   e.flash = 0.08;
@@ -485,6 +547,7 @@ export function clearAllEnemies(game) {
   }
   game.enemies.clear();
   game.eshots.length = 0;
+  game.hazards.length = 0;
 }
 
 // ---------------- 도깨비불이 쏘는 불꽃 ----------------
@@ -493,7 +556,12 @@ const MAX_SHOTS = 80;
 function fireShot(game, e, ux, uy, S) {
   if (game.eshots.length >= MAX_SHOTS) return;
   const ratio = e.damage / TYPES[e.type].damage; // 스테이지·레벨에 따라 세진 만큼 불꽃도 세져요
-  game.eshots.push({ x: e.x, y: e.y, vx: ux * S.speed, vy: uy * S.speed, r: 9, life: S.life, dmg: S.damage * ratio });
+  game.eshots.push({ x: e.x, y: e.y, vx: ux * S.speed, vy: uy * S.speed, r: 9, life: S.life, dmg: S.damage * ratio, style: 'fire' });
+}
+
+function pushShot(game, x, y, ang, speed, dmg, style, r = 8, life = 4) {
+  if (game.eshots.length >= MAX_SHOTS) return;
+  game.eshots.push({ x, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, r, life, dmg, style, ang });
 }
 
 // 불꽃 움직이기(얼음·시간 멈춤 동안은 멈춰요). 떡과 부딪히면 player.js checkEnemyShots 가 처리해요
@@ -507,6 +575,204 @@ export function updateEnemyShots(game, dt) {
     sh.y += sh.vy * dt;
     sh.life -= dt;
     if (sh.life <= 0) {
+      list[i] = list[list.length - 1];
+      list.pop();
+    } else {
+      i++;
+    }
+  }
+}
+
+// ---------------- 보스 고유 기술 ----------------
+function factionIdOf(e) {
+  return CONFIG.world.factions.find((f) => f.boss === e.type || f.mini === e.type).id;
+}
+
+// 돌떡 대왕의 돌 갑옷: 일정 간격으로 갑옷을 두르고(피해 크게 감소), 풀리면 잠깐 약해져요
+function updateArmor(game, e, dt) {
+  if (e.skillId !== 'slam' || e.mini) return;
+  const sk = BOSS.skills.stale;
+  if (e.armorT > 0) {
+    e.armorT -= dt;
+    if (e.armorT <= 0) {
+      e.vulnT = sk.vulnTime;
+      addText(game, e.x, e.y - e.r - 10, '갑옷이 깨졌어요!', '#e0a020');
+      addRing(game, e.x, e.y, e.r * 1.6, '#e0a020');
+      addSpark(game, e.x, e.y, '#d9cfc0', 14, 260, 5, 0.7);
+      sfx('boom');
+    }
+  } else if (e.vulnT > 0) {
+    e.vulnT -= dt;
+  } else {
+    e.armorCD -= dt;
+    if (e.armorCD <= 0) {
+      e.armorT = sk.armorTime;
+      e.armorCD = sk.armorEvery;
+      addText(game, e.x, e.y - e.r - 10, '돌 갑옷!', '#8f836f');
+      addRing(game, e.x, e.y, e.r * 1.4, '#a89c88');
+    }
+  }
+}
+
+// 위험 구역(경고가 뜬 뒤 터져요). kind: 'circle' | 'band' | 'call'(시간이 되면 함수를 실행)
+function addHazard(game, h) {
+  if (game.hazards.length >= 40) return;
+  h.t = 0;
+  h.boom = false;
+  h.boomT = 0;
+  h.hit = false;
+  game.hazards.push(h);
+}
+
+function ringShots(game, e, sk, offset) {
+  const n = Math.max(6, Math.round(sk.count * (e.mini ? BOSS.miniSkill.countMul + 0.2 : 1)));
+  for (let i = 0; i < n; i++) {
+    pushShot(game, e.x, e.y, offset + (i / n) * Math.PI * 2, sk.speed, e.damage * sk.damage, 'spore', 9, 4.2);
+  }
+  addRing(game, e.x, e.y, e.r + 40, '#9fd48c');
+}
+
+function fireBossSkill(game, e) {
+  const p = game.player;
+  const sk = BOSS.skills[factionIdOf(e)];
+  const mm = e.mini ? BOSS.miniSkill.countMul : 1;
+  e.casts++;
+  sfx('bossWarn');
+  switch (sk.id) {
+    case 'sporeburst': { // 포자 폭발: 사방으로 포자 고리(두 번째 고리는 어긋나게)
+      ringShots(game, e, sk, Math.random() * 6.28);
+      if (!e.mini) {
+        const off = Math.random() * 6.28;
+        addHazard(game, { kind: 'call', warn: 0.55, fn: () => { if (e.alive) ringShots(game, e, sk, off); } });
+      }
+      break;
+    }
+    case 'ratwave': { // 쥐떼 행렬: 경고 띠가 뜬 뒤 쥐들이 한 줄로 쏟아져요
+      const horizontal = Math.random() < 0.5;
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const n = Math.max(4, Math.round(sk.count * mm));
+      const cam = game.cam;
+      const band = sk.band;
+      const h = {
+        kind: 'band', warn: sk.warn, horizontal, dir, color: '#e0405a',
+        x: horizontal ? cam.x : Math.max(cam.x + band, Math.min(cam.x + VW - band, p.x)) - band / 2,
+        y: horizontal ? Math.max(cam.y + 200, Math.min(cam.y + VH - 120, p.y)) - band / 2 : cam.y,
+        w: horizontal ? VW : band, h: horizontal ? band : VH,
+      };
+      h.onBoom = () => {
+        for (let i = 0; i < n; i++) {
+          const r = spawnEnemy(game, 'ratdash');
+          if (!r) break;
+          const along = horizontal ? h.y + (i + 0.5) * (band / n) : h.x + (i + 0.5) * (band / n);
+          const start = horizontal ? (dir > 0 ? cam.x - 60 - (i % 3) * 30 : cam.x + VW + 60 + (i % 3) * 30) : (dir > 0 ? cam.y - 60 - (i % 3) * 30 : cam.y + VH + 60 + (i % 3) * 30);
+          r.x = horizontal ? start : along;
+          r.y = horizontal ? along : start;
+          r.vx = horizontal ? dir * sk.speed : 0;
+          r.vy = horizontal ? 0 : dir * sk.speed;
+          r.entered = false;
+        }
+        sfx('bossWarn');
+      };
+      addHazard(game, h);
+      break;
+    }
+    case 'slam': { // 내리치기: 둥근 경고 뒤 충격파(연달아 세 번, 자리가 조금씩 달라요)
+      const n = Math.max(1, Math.round(sk.slams * (e.mini ? 0.67 : 1)));
+      for (let i = 0; i < n; i++) {
+        addHazard(game, {
+          kind: 'circle', warn: sk.warn + i * 0.6, r: sk.radius,
+          x: p.x + (i ? (Math.random() - 0.5) * 220 : 0), y: p.y + (i ? (Math.random() - 0.5) * 220 : 0),
+          dmg: e.damage * sk.damage, color: '#c9a27e', shake: true,
+        });
+      }
+      break;
+    }
+    case 'feathers': { // 깃털 폭풍(+ 몇 번에 한 번은 화면의 구슬을 빨아들여요)
+      if (!e.mini && e.casts % sk.stealEvery === 0) {
+        stealGems(game, e, sk);
+        break;
+      }
+      for (let v = 0; v < sk.volleys; v++) {
+        addHazard(game, {
+          kind: 'call', warn: v * 0.55,
+          fn: () => {
+            if (!e.alive) return;
+            const base = Math.atan2(p.y - e.y, p.x - e.x);
+            const n = Math.max(5, Math.round(sk.count * mm));
+            for (let i = 0; i < n; i++) {
+              const a = base + (i / (n - 1) - 0.5) * sk.spread;
+              pushShot(game, e.x, e.y, a, sk.speed, e.damage * sk.damage, 'feather', 8, 3.6);
+            }
+            addRing(game, e.x, e.y, e.r + 30, '#6d6580');
+          },
+        });
+      }
+      break;
+    }
+    case 'firerain': { // 불꽃 비: 바닥에 불 자리가 표시된 뒤 불덩이가 떨어져요
+      const n = Math.max(4, Math.round(sk.count * mm));
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const d = Math.sqrt(Math.random()) * sk.spread;
+        addHazard(game, {
+          kind: 'circle', warn: sk.warn + Math.random() * 0.5, r: sk.radius,
+          x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, dmg: e.damage * sk.damage, color: '#ff6f4d', fire: true,
+        });
+      }
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+// 까치 대장: 화면의 경험치 구슬 일부를 빨아들여요(쓰러뜨리면 돌려줘요)
+function stealGems(game, e, sk) {
+  const list = game.gems.active;
+  let total = 0;
+  let n = 0;
+  for (let i = 0; i < list.length && n < 40; i++) {
+    const g = list[i];
+    if (!g.alive || Math.random() > sk.stealShare) continue;
+    total += g.value;
+    n++;
+    g.alive = false;
+    addSpark(game, g.x, g.y, '#ffe08a', 1, 60, 3, 0.5);
+  }
+  e.carry += total;
+  addRing(game, e.x, e.y, e.r + 80, '#ffe08a');
+  addText(game, e.x, e.y - e.r - 12, n > 0 ? '구슬을 빨아들여요!' : '깃털 폭풍!', '#7a6d8c');
+  sfx('alert');
+}
+
+export function updateHazards(game, dt) {
+  if (game.freezeTimer > 0) return;
+  const list = game.hazards;
+  let i = 0;
+  while (i < list.length) {
+    const h = list[i];
+    h.t += dt;
+    let remove = false;
+    if (h.kind === 'call') {
+      if (h.t >= h.warn) {
+        h.fn();
+        remove = true;
+      }
+    } else if (!h.boom) {
+      if (h.t >= h.warn) {
+        h.boom = true;
+        if (h.onBoom) h.onBoom();
+        if (h.kind === 'circle') {
+          addRing(game, h.x, h.y, h.r, h.color);
+          addSpark(game, h.x, h.y, h.fire ? '#ffb36b' : '#d9cfc0', h.fire ? 10 : 12, 240, 4, 0.55);
+          sfx(h.fire ? 'boomSmall' : 'boom');
+        }
+      }
+    } else {
+      h.boomT += dt;
+      if (h.boomT > 0.35) remove = true;
+    }
+    if (remove) {
       list[i] = list[list.length - 1];
       list.pop();
     } else {

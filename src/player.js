@@ -4,13 +4,13 @@ import { circlesOverlap } from './collision.js';
 import { MAX_ENEMY_RADIUS, damageEnemy } from './enemies.js';
 import { giveStartWeapons } from './weapons/index.js';
 import { sfx } from './audio.js';
-import { applyGear, applyDish } from './meta.js';
+import { applyGear } from './meta.js';
 import { vibrate } from './haptics.js';
 
 const PCFG = CONFIG.player;
 const { width: W, height: H } = CONFIG.map;
 
-export function createPlayer(meta = null, dish = null) {
+export function createPlayer(meta = null) {
   const p = {
     x: W / 2,
     y: H / 2,
@@ -58,7 +58,6 @@ export function createPlayer(meta = null, dish = null) {
   p.luck = 0; // 영구 능력치 '행운' 레벨(좋은 카드 확률)
   giveStartWeapons(p);
   if (meta) applyGear(p, meta); // 영구 능력치(스탯·장비) 적용
-  applyDish(p, dish); // 오늘의 떡 요리
   return p;
 }
 
@@ -210,6 +209,23 @@ export function checkEnemyShots(game) {
     } else {
       i++;
     }
+  }
+}
+
+// 보스의 위험 구역(바닥 표시)이 터질 때 그 안에 있으면 피해
+export function checkHazards(game) {
+  const p = game.player;
+  const list = game.hazards;
+  for (let i = 0; i < list.length; i++) {
+    const h = list[i];
+    if (h.kind !== 'circle' || !h.boom || h.hit) continue;
+    h.hit = true;
+    const dx = h.x - p.x;
+    const dy = h.y - p.y;
+    const reach = h.r * 0.95 + p.r * 0.4;
+    if (dx * dx + dy * dy > reach * reach) continue;
+    if (p.giantTimer > 0 || p.invincibleTimer > 0 || p.shieldTimer > 0) continue;
+    damagePlayer(game, h.dmg);
   }
 }
 

@@ -77,7 +77,7 @@ export function saveSfxOn(on) {
 }
 
 // ---------------- 진행 상황(클리어한 스테이지·별·장비 레벨) ----------------
-//  { v: 3, stars: { 스테이지: 별(1~3) }, gear: { 아이템: 레벨 }, stage: 마지막으로 고른 스테이지, dish: 마지막으로 고른 요리 }
+//  { v: 3, stars: { 스테이지: 별(1~3) }, gear: { 아이템: 레벨 }, stage: 마지막으로 고른 스테이지, welcome: 환영 선물을 받았는지 }
 //  포인트는 저장하지 않고 "별로 번 포인트 - 장비에 쓴 포인트"로 계산해요(meta.js pointsLeft).
 //  같은 내용을 두 군데(본 저장 + 백업)에 저장해서, 한쪽이 깨져도 다른 쪽으로 되살려요.
 const KEY_META = 'chaltteok.meta';
@@ -89,7 +89,7 @@ export const MAX_STAGE = 50;
 export const MAX_GEAR = 25;
 
 export function normalizeMeta(m) {
-  const base = { v: 3, stars: {}, gear: {}, stage: 1, dish: 'tteokguk', cleared: 0, cos: { owned: {}, equipped: '', boxes: 0, gold: 0, opened: 0, pity: 0 }, daily: { last: '', streak: 0 } };
+  const base = { v: 3, stars: {}, gear: {}, stage: 1, welcome: false, cleared: 0, cos: { owned: {}, equipped: '', boxes: 0, gold: 0, opened: 0, pity: 0 }, daily: { last: '', streak: 0 } };
   if (!m || typeof m !== 'object') return base;
   const stars = {};
   if (m.stars && typeof m.stars === 'object') {
@@ -128,7 +128,7 @@ export function normalizeMeta(m) {
     cos: { owned, equipped: typeof c.equipped === 'string' && owned[c.equipped] ? c.equipped : '', boxes: num(c.boxes), gold: num(c.gold), opened: num(c.opened), pity: num(c.pity, 99) },
     daily: { last: typeof d.last === 'string' ? d.last.slice(0, 10) : '', streak: num(d.streak, 999) },
     stage: Math.max(1, Math.min(MAX_STAGE, Math.floor(Number(m.stage)) || 1)),
-    dish: typeof m.dish === 'string' ? m.dish : 'tteokguk',
+    welcome: !!m.welcome,
   };
 }
 
@@ -183,6 +183,15 @@ export function requestPersist() {
   } catch {
     /* 무시 */
   }
+}
+
+// ---------------- 언어 ----------------
+const KEY_LANG = 'chaltteok.lang';
+export function loadLang() {
+  return read(KEY_LANG) || 'ko';
+}
+export function saveLang(id) {
+  write(KEY_LANG, id);
 }
 
 // ---------------- 설정(켜기/끄기) ----------------

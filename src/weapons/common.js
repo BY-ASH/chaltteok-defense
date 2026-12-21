@@ -12,6 +12,13 @@ export function cooldownScale(p) {
 // 가장 가까운 적(사거리 안 + 화면에 보이는 적만). 없으면 null
 // 세로 화면은 좌우가 좁아서, 안 보이는 적을 쏘면 허공에 쏘는 것처럼 보여요.
 export function findNearestEnemy(game, x, y, range) {
+  // 보스가 사거리 안에 보이면 보스부터 집중해서 노려요(졸개에 묻혀 보스를 못 때리는 일을 막아요)
+  const b = game.boss;
+  if (b && b.alive && inView(game.cam, b.x, b.y, b.r * 0.5)) {
+    const bx = b.x - x;
+    const by = b.y - y;
+    if (bx * bx + by * by <= (range + b.r) * (range + b.r)) return b;
+  }
   let best = null;
   let bestD = range * range;
   const list = game.enemies.active;

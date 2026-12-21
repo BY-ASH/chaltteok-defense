@@ -1,6 +1,6 @@
 // 자동으로 만든 파일(tools/make_sw.py): 오프라인 실행용 서비스 워커.
 // 인터넷이 되면 항상 최신 파일을 받아 오고, 안 될 때는 저장해 둔 파일로 열어요.
-const CACHE = 'chaltteok-00bbd24a3e';
+const CACHE = 'chaltteok-058d0fbb19';
 const FILES = [
   './',
   './index.html',
@@ -20,9 +20,13 @@ const FILES = [
   './src/guideData.js',
   './src/guideUi.js',
   './src/haptics.js',
+  './src/i18n.js',
   './src/icons.js',
   './src/input.js',
   './src/items.js',
+  './src/lang/en.js',
+  './src/lang/ja.js',
+  './src/lang/zh.js',
   './src/level.js',
   './src/main.js',
   './src/meta.js',
@@ -53,10 +57,13 @@ const FILES = [
   './src/storage.js',
   './src/themes.js',
   './src/uiKit.js',
+  './src/unlockUi.js',
   './src/upgrades.js',
   './src/weapons/common.js',
   './src/weapons/dango.js',
+  './src/weapons/garae.js',
   './src/weapons/index.js',
+  './src/weapons/sauce.js',
   './src/weapons/sikhye.js',
   './src/weapons/skewer.js',
   './src/weapons/songpyeon.js',

@@ -39,6 +39,8 @@ export function addXp(game, amount) {
 
 // 곰팡이가 쓰러진 자리에 구슬 떨구기. 구슬이 너무 많으면 바로 경험치로 넣어요(손해 없음)
 export function spawnGem(game, x, y, value) {
+  const O = X.opening; // 처음 몇 스테이지의 첫 30초는 구슬이 넉넉해요
+  if (game.runTime < O.time && current.stage <= O.maxStage) value *= O.mul;
   if (game.gems.count >= X.maxGems) {
     addXp(game, value);
     return;

@@ -1,12 +1,11 @@
-// 영구 능력치(스탯 5 + 장비 5), 별점·포인트 계산, 스킨·요리 봉인, 떡에게 적용.
-// 숫자(레벨당 오르는 값)는 config.js 의 meta / stage / dishes 항목에서 바꿔요.
+// 영구 능력치(스탯 5 + 장비 5), 별점·포인트 계산, 스킨 봉인, 떡 상자·꾸미기, 떡에게 적용.
+// 숫자(레벨당 오르는 값)는 config.js 의 meta / stage / cosmetics 항목에서 바꿔요.
 import { CONFIG } from './config.js';
 import { saveMeta } from './storage.js';
-import { decadeOf } from './stage.js';
+import { decadeOf, parTime } from './stage.js';
 
 const M = CONFIG.meta;
 export const GEAR_ITEMS = M.items;
-export const DISHES = CONFIG.dishes;
 
 export function gearLevel(meta, id) {
   return Math.max(0, Math.min(M.maxLevel, Math.floor(meta.gear[id]) || 0));
@@ -45,7 +44,7 @@ export function pointsLeft(meta) {
 // 이번 클리어의 별 수(1~3): 기준 시간 안이면 ★2, 거기에 맞은 횟수까지 적으면 ★3
 export function starsFor(stage, time, hits) {
   const d = decadeOf(stage);
-  if (time > CONFIG.stage.parTime[d]) return 1;
+  if (time > parTime(stage)) return 1;
   return hits <= CONFIG.stage.parHits[d] ? 3 : 2;
 }
 
@@ -56,10 +55,6 @@ export function isStageOpen(meta, stage) {
 
 export function skinOpen(meta, skin) {
   return meta.cleared >= (skin.unlock || 0);
-}
-
-export function dishOpen(meta, dish) {
-  return meta.cleared >= dish.unlock;
 }
 
 // ---------------- 포인트로 올리기 / 내리기 / 초기화 ----------------
@@ -102,23 +97,6 @@ export function applyGear(p, meta) {
   p.regen += per('pants');
   p.pickupRange += per('shoes');
   p.fireRateMul += per('weapon') / 100;
-}
-
-// 오늘의 떡 요리 효과(한 판 동안)
-export function applyDish(p, dish) {
-  if (!dish) return;
-  if (dish.hp) {
-    p.maxHp += dish.hp;
-    p.hp = p.maxHp;
-  }
-  if (dish.barrierPct) p.barrier = Math.min(p.maxHp * CONFIG.player.barrierMaxRatio, p.barrier + (p.maxHp * dish.barrierPct) / 100);
-  if (dish.dmg) p.damageMul += dish.dmg / 100;
-  if (dish.crit) p.crit = Math.min(0.6, p.crit + dish.crit / 100);
-  if (dish.xp) p.xpMul += dish.xp / 100;
-  if (dish.speedPct) p.speed *= 1 + dish.speedPct / 100;
-  if (dish.pickup) p.pickupRange += dish.pickup;
-  if (dish.armor) p.armor = Math.min(0.6, p.armor + dish.armor / 100);
-  if (dish.regen) p.regen += dish.regen;
 }
 
 // ---------------- 떡 상자 · 꾸미기 · 오늘의 시루 ----------------

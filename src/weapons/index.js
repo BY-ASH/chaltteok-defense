@@ -7,10 +7,12 @@ import skewer, { makeBullet, updateBullets } from './skewer.js';
 import dango from './dango.js';
 import sikhye from './sikhye.js';
 import songpyeon from './songpyeon.js';
+import sauce from './sauce.js';
+import garae from './garae.js';
 
 export { makeBullet, updateBullets };
 
-const MODULES = [skewer, dango, sikhye, songpyeon];
+const MODULES = [skewer, dango, sikhye, songpyeon, sauce, garae];
 const BY_ID = {};
 for (const m of MODULES) BY_ID[m.id] = m;
 
