@@ -255,6 +255,28 @@ function drawBossWarning(ctx, game) {
 }
 
 // ---------------- 곰팡이 ----------------
+// 도깨비불이 쏜 불꽃(보라빛 불덩이)
+function drawEnemyShots(ctx, game) {
+  for (const sh of game.eshots) {
+    if (!inView(game.cam, sh.x, sh.y, 30)) continue;
+    const f = 0.85 + 0.15 * Math.sin(game.time * 20 + sh.x);
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = '#c9a0ff';
+    ctx.beginPath();
+    ctx.arc(sh.x, sh.y, sh.r * 1.9 * f, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#9d6bff';
+    ctx.beginPath();
+    ctx.arc(sh.x, sh.y, sh.r * f, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f3e6ff';
+    ctx.beginPath();
+    ctx.arc(sh.x - sh.r * 0.2, sh.y - sh.r * 0.2, sh.r * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function drawEnemies(ctx, game) {
   const frozen = game.freezeTimer > 0;
   const list = game.enemies.active;
@@ -605,7 +627,7 @@ function drawHud(ctx, game) {
   // 보스 체력바(왕곰팡이가 있을 때)
   const boss = game.boss;
   if (boss && boss.alive) {
-    text(ctx, boss.mini ? '작은 왕곰팡이' : '스테이지 보스 · 왕곰팡이', 20, 203, 15, boss.mini ? '#3f9b8f' : '#8a4a9a', 'left');
+    text(ctx, boss.mini ? CONFIG.enemies[boss.type].name : `스테이지 보스 · ${CONFIG.enemies[boss.type].name}`, 20, 203, 15, boss.mini ? '#3f9b8f' : '#8a4a9a', 'left');
     roundBar(ctx, 20, 214, W - 40, 14, boss.hp / boss.maxHp, 'rgba(255,255,255,0.8)', boss.mini ? '#6fc4b8' : '#b479d8');
   }
 
@@ -749,6 +771,7 @@ export function drawGame(ctx, game) {
   drawItems(ctx, game);
   drawBossWarning(ctx, game);
   drawEnemies(ctx, game);
+  drawEnemyShots(ctx, game);
   drawPlayer(ctx, game);
   drawBullets(ctx, game);
   drawWeaponsOver(ctx, game); // 경단, 송편 부메랑

@@ -1,10 +1,12 @@
 // 스테이지 고르기 화면: 10스테이지씩 한 쪽(테마 배경), 칸마다 별과 잠금이 보여요.
 import { CONFIG } from './config.js';
-import { THEMES } from './themes.js';
+import { themeOf } from './themes.js';
 import { drawPlainFloor } from './render.js';
 import { stageMaxLevel } from './stage.js';
 import { starsOf, isStageOpen, totalStars } from './meta.js';
 import { W, text, button, veil, drawStars, drawLock } from './uiKit.js';
+
+const PAGES = CONFIG.stage.count / CONFIG.stage.blockSize;
 
 export const STAGES_LAYOUT = {
   prev: { x: 52, y: 150, r: 32 },
@@ -36,17 +38,17 @@ function arrow(ctx, a, dir, on) {
 }
 
 export function drawStageSelect(ctx, game) {
-  const page = game.stagePage; // 0~9
-  const theme = THEMES[page];
+  const page = game.stagePage; // 0~4 (10스테이지씩)
   const first = page * 10 + 1;
+  const theme = themeOf(first);
   drawPlainFloor(ctx, theme);
   veil(ctx, 0.3);
   text(ctx, '스테이지 고르기', W / 2, 60, 34);
-  text(ctx, theme.name, W / 2, 132, 28, '#e07a5f');
+  text(ctx, `${theme.name} · ${themeOf(first + 5).name}`, W / 2, 132, 24, '#e07a5f');
   text(ctx, `스테이지 ${first}~${first + 9}  ·  레벨 ${stageMaxLevel(first)}까지`, W / 2, 168, 15, '#a4857a', 'center', 'normal');
-  text(ctx, `${page + 1} / ${THEMES.length}`, W / 2, 200, 14, '#a4857a', 'center', 'normal');
+  text(ctx, `${page + 1} / ${PAGES}`, W / 2, 200, 14, '#a4857a', 'center', 'normal');
   arrow(ctx, STAGES_LAYOUT.prev, -1, page > 0);
-  arrow(ctx, STAGES_LAYOUT.next, 1, page < THEMES.length - 1);
+  arrow(ctx, STAGES_LAYOUT.next, 1, page < PAGES - 1);
 
   STAGES_LAYOUT.cells.forEach((c, i) => {
     const n = first + i;
@@ -62,7 +64,7 @@ export function drawStageSelect(ctx, game) {
     ctx.roundRect(c.x, c.y, c.w, c.h, 24);
     ctx.fill();
     if (open) { // 위쪽 테마 색 띠
-      ctx.fillStyle = theme.swatch;
+      ctx.fillStyle = themeOf(n).swatch;
       ctx.beginPath();
       ctx.roundRect(c.x + 8, c.y + 8, c.w - 16, 26, 13);
       ctx.fill();

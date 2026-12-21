@@ -1,12 +1,16 @@
 // 스테이지 배경 테마: 10스테이지마다 떡 이야기에 맞는 바닥 무늬로 바뀌어요(밝은 파스텔).
 // 작은 타일 하나를 반복해서 넓은 맵을 채우는 방식이라 가벼워요.
 import { CONFIG } from './config.js';
-import { decadeOf } from './stage.js';
 
 export const THEMES = CONFIG.themes;
 
+// 배경 테마는 5스테이지마다 바뀌어요(50스테이지 = 테마 10개)
+export function themeIndex(stage) {
+  return Math.max(0, Math.min(THEMES.length - 1, Math.floor((stage - 1) / 5)));
+}
+
 export function themeOf(stage) {
-  return THEMES[decadeOf(stage)];
+  return THEMES[themeIndex(stage)];
 }
 
 const STRIPES = ['#ffd6d6', '#fff0c4', '#d9f2d0', '#d6e8ff'];

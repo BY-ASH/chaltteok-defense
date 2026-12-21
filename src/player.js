@@ -175,6 +175,42 @@ export function updatePlayer(game, dt, input) {
   }
 }
 
+// 떡이 피해를 받는 공통 처리(보호막 → 체력, 잠깐 무적, 맞은 횟수, 소리·진동)
+export function damagePlayer(game, rawDamage) {
+  const p = game.player;
+  let dmg = rawDamage * (1 - p.armor);
+  const absorbed = Math.min(p.barrier, dmg);
+  p.barrier -= absorbed;
+  dmg -= absorbed;
+  p.hp = Math.max(0, p.hp - dmg);
+  p.invincibleTimer = PCFG.invincibleTime * p.invMul;
+  p.hurtTimer = 0.4;
+  game.hits = (game.hits || 0) + 1; // 맞은 횟수(별점 ★3 기준)
+  sfx('hurt');
+  vibrate(40);
+}
+
+// 도깨비불이 쏜 불꽃과 부딪혔는지(무적·방어막·거대 떡 중에는 불꽃만 사라져요)
+export function checkEnemyShots(game) {
+  const p = game.player;
+  const list = game.eshots;
+  let i = 0;
+  while (i < list.length) {
+    const sh = list[i];
+    const dx = sh.x - p.x;
+    const dy = sh.y - p.y;
+    const reach = p.r * 0.85 + sh.r;
+    if (dx * dx + dy * dy <= reach * reach) {
+      list[i] = list[list.length - 1];
+      list.pop();
+      if (p.giantTimer > 0 || p.invincibleTimer > 0 || p.shieldTimer > 0) continue;
+      damagePlayer(game, sh.dmg);
+    } else {
+      i++;
+    }
+  }
+}
+
 const nearby = [];
 
 // 곰팡이와 부딪혔는지 검사. 맞으면 체력 감소 + 잠깐 무적
@@ -190,17 +226,7 @@ export function checkPlayerHits(game) {
     const e = nearby[i];
     // 겉모습보다 판정을 조금 작게(억울한 피격 줄이기)
     if (e.alive && circlesOverlap(p.x, p.y, p.r * 0.8, e.x, e.y, e.r * 0.85)) {
-      // 보호막이 있으면 먼저 닳고, 남은 피해만 체력이 깎여요
-      let dmg = e.damage * (1 - p.armor);
-      const absorbed = Math.min(p.barrier, dmg);
-      p.barrier -= absorbed;
-      dmg -= absorbed;
-      p.hp = Math.max(0, p.hp - dmg);
-      p.invincibleTimer = PCFG.invincibleTime * p.invMul;
-      game.hits = (game.hits || 0) + 1; // 맞은 횟수(별점 ★3 기준)
-      vibrate(40);
-      p.hurtTimer = 0.4;
-      sfx('hurt');
+      damagePlayer(game, e.damage); // 보호막이 있으면 먼저 닳고, 남은 피해만 체력이 깎여요
       return;
     }
   }

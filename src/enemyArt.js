@@ -280,6 +280,268 @@ ART.miniboss = function miniboss(g, r, pal) {
   ART.boss(g, r, pal);
 };
 
+// ======== 새 적들(쥐·굳은 떡·까치·도깨비불) ========
+// 왕관(보스 공용)
+function crown(g, r, cy) {
+  g.fillStyle = '#e6b94a';
+  g.beginPath();
+  g.moveTo(-r * 0.42, cy + r * 0.2);
+  g.lineTo(-r * 0.46, cy - r * 0.18);
+  g.lineTo(-r * 0.22, cy);
+  g.lineTo(0, cy - r * 0.3);
+  g.lineTo(r * 0.22, cy);
+  g.lineTo(r * 0.46, cy - r * 0.18);
+  g.lineTo(r * 0.42, cy + r * 0.2);
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#ff9fb5';
+  for (const x of [-0.46, 0, 0.46]) {
+    g.beginPath();
+    g.arc(x * r, cy - (x === 0 ? 0.3 : 0.18) * r, r * 0.055, 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
+function ellipse(g, x, y, rx, ry, color, rot = 0) {
+  g.fillStyle = color;
+  g.beginPath();
+  g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+  g.fill();
+}
+
+// 쥐: 동그란 귀 + 뾰족한 코 + 수염 + 꼬리
+function ratBody(g, r, pal, mood) {
+  g.strokeStyle = pal.spot; // 꼬리
+  g.lineWidth = Math.max(1.4, r * 0.12);
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(-r * 0.8, r * 0.5);
+  g.quadraticCurveTo(-r * 1.5, r * 0.7, -r * 1.4, -r * 0.1);
+  g.stroke();
+  for (const s of [-1, 1]) { // 귀
+    ellipse(g, s * r * 0.62, -r * 0.78, r * 0.42, r * 0.42, pal.shade);
+    ellipse(g, s * r * 0.62, -r * 0.76, r * 0.26, r * 0.26, pal.spot);
+  }
+  ellipse(g, 0, r * 0.06, r, r * 0.92, pal.shade);
+  ellipse(g, 0, -r * 0.04, r * 0.94, r * 0.86, pal.body);
+  ellipse(g, 0, r * 0.34, r * 0.44, r * 0.34, 'rgba(255,255,255,0.4)'); // 주둥이
+  ellipse(g, 0, r * 0.22, r * 0.11, r * 0.08, pal.spot); // 코
+  g.strokeStyle = pal.shade; // 수염
+  g.lineWidth = Math.max(1, r * 0.05);
+  for (const s of [-1, 1]) {
+    for (const dy of [0.28, 0.4]) {
+      g.beginPath();
+      g.moveTo(s * r * 0.34, r * dy);
+      g.lineTo(s * r * 0.88, r * (dy - 0.06 + (dy - 0.34) * 0.8));
+      g.stroke();
+    }
+  }
+  shine(g, r);
+  eyes(g, r, pal, mood, 0.34, 0.14);
+}
+
+ART.rat = function rat(g, r, pal) {
+  ratBody(g, r, pal, 'plain');
+};
+
+ART.ratdash = function ratdash(g, r, pal) { // 빨간 머리띠를 맨 돌진쥐 + 속도선
+  g.strokeStyle = pal.shade;
+  g.lineCap = 'round';
+  g.lineWidth = Math.max(1.2, r * 0.1);
+  for (const [dy, len] of [[-0.45, 0.8], [0.05, 1.0], [0.55, 0.7]]) {
+    g.beginPath();
+    g.moveTo(-r * 1.1, dy * r);
+    g.lineTo(-r * (1.1 + len * 0.45), dy * r);
+    g.stroke();
+  }
+  ratBody(g, r, pal, 'angry');
+  g.fillStyle = pal.spot; // 머리띠
+  g.beginPath();
+  g.roundRect(-r * 0.92, -r * 0.55, r * 1.84, r * 0.2, r * 0.1);
+  g.fill();
+  g.beginPath();
+  g.moveTo(r * 0.9, -r * 0.45);
+  g.lineTo(r * 1.35, -r * 0.7);
+  g.lineTo(r * 1.2, -r * 0.35);
+  g.closePath();
+  g.fill();
+};
+
+ART.ratboss = function ratboss(g, r, pal) {
+  ratBody(g, r, pal, 'angry');
+  crown(g, r, -r * 1.02);
+};
+ART.ratmini = ART.ratboss;
+
+// 굳은 떡: 말랑함을 잃고 갈라진 네모 떡
+function staleBody(g, r, pal, cracks) {
+  g.fillStyle = pal.shade;
+  g.beginPath();
+  g.roundRect(-r, -r * 0.84, r * 2, r * 1.9, r * 0.46);
+  g.fill();
+  g.fillStyle = pal.body;
+  g.beginPath();
+  g.roundRect(-r * 0.94, -r * 0.92, r * 1.88, r * 1.8, r * 0.42);
+  g.fill();
+  g.strokeStyle = pal.spot; // 갈라진 금
+  g.lineWidth = Math.max(1.2, r * 0.07);
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  for (const c of cracks) {
+    g.beginPath();
+    g.moveTo(c[0] * r, c[1] * r);
+    for (let i = 2; i < c.length; i += 2) g.lineTo(c[i] * r, c[i + 1] * r);
+    g.stroke();
+  }
+  shine(g, r);
+}
+
+ART.stale = function stale(g, r, pal) {
+  staleBody(g, r, pal, [[-0.55, -0.9, -0.3, -0.55, -0.5, -0.3], [0.6, 0.9, 0.38, 0.55, 0.62, 0.3]]);
+  spots(g, r, pal, [[0.55, -0.45, 0.07], [-0.6, 0.5, 0.06], [0.1, 0.72, 0.05]]);
+  eyes(g, r, pal, 'angry', 0.3, 0.12);
+  mouth(g, r, pal, 'grumpy');
+};
+
+ART.crumb = function crumb(g, r, pal) { // 곧 부서질 것처럼 크게 금이 간 가루 떡
+  ellipse(g, 0, r * 0.06, r, r * 0.92, pal.shade);
+  ellipse(g, 0, -r * 0.04, r * 0.94, r * 0.86, pal.body);
+  g.strokeStyle = pal.spot;
+  g.lineWidth = Math.max(1.2, r * 0.09);
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.beginPath();
+  g.moveTo(-r * 0.15, -r * 0.88);
+  g.lineTo(r * 0.12, -r * 0.5);
+  g.lineTo(-r * 0.1, -r * 0.22);
+  g.lineTo(r * 0.14, r * 0.1);
+  g.stroke();
+  spots(g, r, pal, [[-0.55, 0.3, 0.1], [0.55, 0.35, 0.09], [-0.4, -0.5, 0.07], [0.5, -0.45, 0.06]]);
+  shine(g, r);
+  eyes(g, r, pal, 'plain', 0.34, 0.15);
+  mouth(g, r, pal, 'wavy');
+};
+
+ART.crumbbit = function crumbbit(g, r, pal) {
+  ellipse(g, 0, r * 0.08, r, r * 0.88, pal.shade);
+  ellipse(g, 0, -r * 0.04, r * 0.92, r * 0.82, pal.body);
+  spots(g, r, pal, [[0.4, 0.4, 0.14]]);
+  eyes(g, r, pal, 'plain', 0.34, 0.2);
+};
+
+ART.staleboss = function staleboss(g, r, pal) {
+  staleBody(g, r, pal, [[-0.6, -0.92, -0.35, -0.55, -0.6, -0.25, -0.4, 0.05], [0.62, 0.92, 0.4, 0.55, 0.66, 0.25], [0.1, -0.9, 0.0, -0.7, 0.18, -0.55]]);
+  spots(g, r, pal, [[0.6, -0.45, 0.07], [-0.62, 0.5, 0.06], [0.1, 0.74, 0.05], [-0.2, -0.3, 0.05]]);
+  eyes(g, r, pal, 'angry', 0.3, 0.12);
+  mouth(g, r, pal, 'grumpy');
+  crown(g, r, -r * 1.02);
+};
+ART.stalemini = ART.staleboss;
+
+// 까치: 검은 날개 + 하얀 배 + 노란 부리 + 긴 꼬리
+function magpieBody(g, r, pal) {
+  g.fillStyle = pal.shade; // 꼬리
+  g.beginPath();
+  g.moveTo(-r * 0.4, r * 0.3);
+  g.lineTo(-r * 1.65, r * 0.95);
+  g.lineTo(-r * 1.2, r * 0.1);
+  g.closePath();
+  g.fill();
+  for (const s of [-1, 1]) { // 날개
+    ellipse(g, s * r * 1.0, r * 0.02, r * 0.62, r * 0.3, pal.shade, s * 0.55);
+    ellipse(g, s * r * 1.1, r * 0.12, r * 0.25, r * 0.12, pal.spot, s * 0.55);
+  }
+  ellipse(g, 0, r * 0.06, r, r * 0.92, pal.shade);
+  ellipse(g, 0, -r * 0.04, r * 0.94, r * 0.86, pal.body);
+  ellipse(g, 0, r * 0.45, r * 0.58, r * 0.4, pal.spot); // 하얀 배
+  g.fillStyle = '#ffcf5a'; // 부리
+  g.beginPath();
+  g.moveTo(-r * 0.15, r * 0.14);
+  g.lineTo(r * 0.15, r * 0.14);
+  g.lineTo(0, r * 0.4);
+  g.closePath();
+  g.fill();
+  shine(g, r);
+  eyes(g, r, pal, 'plain', 0.3, 0.13);
+}
+
+ART.magpie = function magpie(g, r, pal) {
+  magpieBody(g, r, pal);
+};
+
+ART.thief = function thief(g, r, pal) { // 금빛 두건을 두르고 보따리를 멘 도둑 까치
+  g.fillStyle = pal.spot;
+  g.beginPath();
+  g.arc(-r * 1.15, -r * 0.25, r * 0.42, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = pal.shade;
+  g.lineWidth = Math.max(1, r * 0.08);
+  g.beginPath();
+  g.moveTo(-r * 0.7, -r * 0.1);
+  g.lineTo(-r * 1.0, -r * 0.0);
+  g.stroke();
+  magpieBody(g, r, pal);
+  g.fillStyle = pal.spot;
+  g.beginPath();
+  g.roundRect(-r * 0.9, r * 0.5, r * 1.8, r * 0.2, r * 0.1);
+  g.fill();
+};
+
+ART.magpieboss = function magpieboss(g, r, pal) {
+  magpieBody(g, r, pal);
+  crown(g, r, -r * 1.0);
+};
+ART.magpiemini = ART.magpieboss;
+
+// 도깨비불: 둥둥 떠다니는 불꽃(아래가 둥글고 위가 뾰족)
+function flameBody(g, r, pal) {
+  g.globalAlpha = 0.3;
+  ellipse(g, 0, r * 0.1, r * 1.4, r * 1.35, pal.spot);
+  g.globalAlpha = 1;
+  const path = (k, dy) => {
+    g.beginPath();
+    g.moveTo(0, -r * 1.5 * k + dy);
+    g.bezierCurveTo(r * 0.35 * k, -r * 0.8 * k + dy, r * 1.05 * k, -r * 0.3 * k + dy, r * 0.95 * k, r * 0.25 * k + dy);
+    g.arc(0, r * 0.2 * k + dy, r * 0.95 * k, 0, Math.PI);
+    g.bezierCurveTo(-r * 1.05 * k, -r * 0.3 * k + dy, -r * 0.35 * k, -r * 0.8 * k + dy, 0, -r * 1.5 * k + dy);
+    g.fill();
+  };
+  g.fillStyle = pal.shade;
+  path(1, 0);
+  g.fillStyle = pal.body;
+  path(0.88, -r * 0.03);
+  ellipse(g, -r * 0.35, -r * 0.35, r * 0.14, r * 0.26, 'rgba(255,255,255,0.55)', 0.3);
+}
+
+ART.wisp = function wisp(g, r, pal) {
+  flameBody(g, r, pal);
+  g.save();
+  g.translate(0, r * 0.18);
+  eyes(g, r, pal, 'plain', 0.3, 0.15);
+  mouth(g, r, pal, 'smile');
+  g.restore();
+};
+
+ART.spitter = function spitter(g, r, pal) { // 입을 동그랗게 벌린 불꽃 도깨비불
+  flameBody(g, r, pal);
+  g.save();
+  g.translate(0, r * 0.18);
+  eyes(g, r, pal, 'angry', 0.3, 0.15);
+  ellipse(g, 0, r * 0.36, r * 0.14, r * 0.17, pal.eye);
+  g.restore();
+};
+
+ART.wispboss = function wispboss(g, r, pal) {
+  flameBody(g, r, pal);
+  g.save();
+  g.translate(0, r * 0.18);
+  eyes(g, r, pal, 'angry', 0.3, 0.15);
+  mouth(g, r, pal, 'grumpy');
+  g.restore();
+  crown(g, r, -r * 0.88);
+};
+ART.wispmini = ART.wispboss;
+
 const cache = new Map();
 
 function buildSprite(type, variant) {

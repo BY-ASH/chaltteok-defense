@@ -245,7 +245,105 @@ export const CONFIG = {
       weight: 0.8,
       weightPerStep: 0.5,
     },
+
+    // ======== 방앗간 쥐(11스테이지~): 떡을 훔치러 온 쥐들 ========
+    rat: {
+      name: '방앗간 쥐', faction: 'rat', behavior: 'chase', radius: 11, speed: 118, hp: 16, damage: 9,
+      color: '#cdbdb4', shade: '#b3a298', spot: '#f3b8c2', startTime: 0, xp: 2, weight: 3, weightPerStep: 0.3,
+    },
+    ratdash: {
+      name: '돌진쥐', faction: 'rat', behavior: 'straight', aimSpread: 0.06, radius: 12, speed: 235, hp: 14, damage: 11,
+      color: '#e2b4a6', shade: '#c99888', spot: '#ff8a8a', startTime: 20, xp: 3, weight: 1.6, weightPerStep: 0.25,
+    },
+
+    // ======== 굳은 떡(21스테이지~): 말랑함을 잃고 딱딱해진 떡 ========
+    stale: {
+      name: '딱딱이', faction: 'stale', behavior: 'chase', radius: 22, speed: 40, hp: 105, damage: 16,
+      color: '#ddd3c2', shade: '#c4b8a4', spot: '#9d917d', startTime: 0, xp: 6, weight: 1.6, weightPerStep: 0.4,
+    },
+    crumb: {
+      name: '가루 떡', faction: 'stale', behavior: 'chase', split: { type: 'crumbbit', count: 3 }, radius: 16, speed: 54, hp: 44, damage: 11,
+      color: '#efe6d6', shade: '#d6cab6', spot: '#b3a690', startTime: 15, xp: 4, weight: 1.6, weightPerStep: 0.3,
+    },
+    crumbbit: {
+      name: '떡 부스러기', faction: 'stale', behavior: 'chase', radius: 8, speed: 92, hp: 7, damage: 6,
+      color: '#efe6d6', shade: '#d6cab6', spot: '#b3a690', startTime: 0, xp: 1, weight: 0, weightPerStep: 0,
+    },
+
+    // ======== 까치(31스테이지~): 하늘에서 내려오는 떡 도둑 ========
+    magpie: {
+      name: '까치', faction: 'magpie', behavior: 'swoop', radius: 12, speed: 135, hp: 18, damage: 10,
+      color: '#5d556b', shade: '#474058', spot: '#f6f2fa', startTime: 0, xp: 3, weight: 2.6, weightPerStep: 0.3,
+    },
+    thief: {
+      name: '떡 도둑 까치', faction: 'magpie', behavior: 'thief', radius: 12, speed: 125, hp: 22, damage: 6,
+      color: '#7a6d8c', shade: '#5f5370', spot: '#ffe08a', startTime: 20, xp: 3, weight: 1.3, weightPerStep: 0.2,
+    },
+
+    // ======== 도깨비불(41스테이지~): 둥둥 떠다니는 푸른 불꽃 ========
+    wisp: {
+      name: '도깨비불', faction: 'wisp', behavior: 'zigzag', zigzag: 0.55, radius: 12, speed: 62, hp: 22, damage: 10,
+      color: '#a6ecff', shade: '#74cfe9', spot: '#e6fcff', startTime: 0, xp: 3, weight: 2.6, weightPerStep: 0.3,
+    },
+    spitter: {
+      name: '불꽃 도깨비불', faction: 'wisp', behavior: 'shooter', shoot: { every: 2.4, speed: 190, damage: 10, hold: 300, life: 3 },
+      radius: 14, speed: 72, hp: 28, damage: 9,
+      color: '#cdaaff', shade: '#a67fe0', spot: '#efe0ff', startTime: 20, xp: 4, weight: 1.4, weightPerStep: 0.2,
+    },
+
+    // ======== 종류별 보스(스테이지 보스 / 작은 보스) ========
+    ratboss: {
+      name: '쥐 대장', faction: 'rat', isBoss: true, behavior: 'chase', radius: 56, speed: 58, hp: 1300, damage: 22,
+      color: '#bfae9f', shade: '#a39282', spot: '#f3b8c2', startTime: 999999, xp: 0, weight: 0, weightPerStep: 0,
+    },
+    ratmini: {
+      name: '꼬마 쥐 대장', faction: 'rat', isBoss: true, behavior: 'chase', radius: 38, speed: 66, hp: 380, damage: 15,
+      color: '#c9b9aa', shade: '#ae9d8e', spot: '#f3b8c2', startTime: 999999, xp: 0, weight: 0, weightPerStep: 0,
+    },
+    staleboss: {
+      name: '돌떡 대왕', faction: 'stale', isBoss: true, behavior: 'chase', radius: 66, speed: 38, hp: 1900, damage: 28,
+      color: '#d4c9b6', shade: '#b9ac96', spot: '#8f836f', startTime: 999999, xp: 0, weight: 0, weightPerStep: 0,
+    },
+    stalemini: {
+      name: '꼬마 돌떡', faction: 'stale', isBoss: true, behavior: 'chase', radius: 46, speed: 44, hp: 520, damage: 19,
+      color: '#ddd2c0', shade: '#c2b6a1', spot: '#9d917d', startTime: 999999, xp: 0, weight: 0, weightPerStep: 0,
+    },
+    magpieboss: {
+      name: '까치 대장', faction: 'magpie', isBoss: true, behavior: 'chase', radius: 56, speed: 66, hp: 1250, damage: 22,
+      color: '#5a5268', shade: '#433c53', spot: '#f6f2fa', startTime: 999999, xp: 0, weight: 0, weightPerStep: 0,
+    },
+    magpiemini: {
+      name: '꼬마 까치 대장', faction: 'magpie', isBoss: true, behavior: 'chase', radius: 38, speed: 72, hp: 360, damage: 15,
+      color: '#6a6279', shade: '#504862', spot: '#f6f2fa', startTime: 999999, xp: 0, weight: 0, weightPerStep: 0,
+    },
+    wispboss: {
+      name: '도깨비 대왕', faction: 'wisp', isBoss: true, behavior: 'chase', radius: 58, speed: 52, hp: 1450, damage: 24,
+      color: '#9fe6fa', shade: '#6cc6e2', spot: '#e6fcff', startTime: 999999, xp: 0, weight: 0, weightPerStep: 0,
+    },
+    wispmini: {
+      name: '꼬마 도깨비불', faction: 'wisp', isBoss: true, behavior: 'chase', radius: 40, speed: 60, hp: 400, damage: 16,
+      color: '#b2ecff', shade: '#7fd0ea', spot: '#e6fcff', startTime: 999999, xp: 0, weight: 0, weightPerStep: 0,
+    },
   },
+
+  // ---------------- 세계관(지금은 '떡' 하나. 나중에 '빵' 같은 세계관 묶음을 더할 수 있게 한곳에 모아 둬요) ----------------
+  //  factions: 적 종류(진영). from: 이 스테이지부터 등장(그 뒤로는 계속 섞여서 나와요)
+  //  boss / mini: 스테이지 보스·작은 보스 종류(enemies 항목 이름), summon: 보스가 부르는 졸개
+  //  music: 스테이지 배경 테마(0~9)마다 틀 배경음 곡 이름(audio.js TRACKS)
+  world: {
+    id: 'ttok',
+    title: '찰떡방위대',
+    subtitle: '곰팡이 군단으로부터 떡을 지켜라!',
+    factions: [
+      { id: 'mold', name: '곰팡이 군단', from: 1, boss: 'boss', mini: 'miniboss', summon: 'blob', newestBoost: 1 },
+      { id: 'rat', name: '방앗간 쥐', from: 11, boss: 'ratboss', mini: 'ratmini', summon: 'rat', newestBoost: 1.5 },
+      { id: 'stale', name: '굳은 떡', from: 21, boss: 'staleboss', mini: 'stalemini', summon: 'crumbbit', newestBoost: 1.5 },
+      { id: 'magpie', name: '까치', from: 31, boss: 'magpieboss', mini: 'magpiemini', summon: 'magpie', newestBoost: 1.5 },
+      { id: 'wisp', name: '도깨비불', from: 41, boss: 'wispboss', mini: 'wispmini', summon: 'wisp', newestBoost: 1.5 },
+    ],
+    music: ['main', 'main', 'field', 'field', 'field', 'field', 'night', 'main', 'night', 'night'],
+  },
+
 
   // ---------------- 난이도(생존 시간에 따라 올라감) ----------------
   difficulty: {
@@ -267,21 +365,25 @@ export const CONFIG = {
   //  상한 레벨이 되기 전이라도 timeLimit 초가 지나면 스테이지 보스가 강제로 나와요.
   //  레벨 10, 20, … 마다 작은 왕곰팡이가 나오고, 쓰러뜨리면 '특수 강화 카드'를 줘요.
   stage: {
-    count: 100,
-    levelStep: 10, // 스테이지 10개마다 레벨 상한이 이만큼 올라요(1~10 → Lv10, 11~20 → Lv20, … 91~100 → Lv100)
-    // 10스테이지 묶음마다 필요 경험치 배율(걸리는 시간 조절). 1~10, 11~20, … 91~100 순서
-    xpMul: [1.7, 0.6, 0.43, 0.34, 0.31, 0.3, 0.36, 0.4, 0.42, 0.42],
+    count: 50,
+    blockSize: 10, // 스테이지 10개가 한 묶음(레벨 상한·적 종류·배경음이 묶음마다 바뀌어요)
+    levelStep: 10, // 묶음마다 레벨 상한이 이만큼 올라요(1~10 → Lv10, 11~20 → Lv20, … 41~50 → Lv50)
+    // 묶음마다 필요 경험치 배율(걸리는 시간 조절). 1~10, 11~20, … 41~50 순서
+    xpMul: [1.5, 0.65, 1.0, 0.75, 0.6],
     timeLimit: 600, // 10분(초)
     miniBossEvery: 10, // 이 레벨마다 작은 왕곰팡이
     // 스테이지가 올라갈 때마다 곰팡이가 강해지는 정도(스테이지 1은 ×1)
-    hpPerStage: 0.04,
-    speedPerStage: 0.003,
-    damagePerStage: 0.012,
+    hpPerStage: 0.065,
+    speedPerStage: 0.005,
+    damagePerStage: 0.018,
+    easing: [0.75, 0.9, 1, 1, 1], // 묶음마다 적 체력·공격력 배율(처음 스테이지는 부드럽게)
+    // 곰팡이(적) 수 배율: 1스테이지 [첫 값] → 마지막 스테이지 [끝 값]로 서서히 줄어요(평균 약 1.3배)
+    countMul: [1.5, 1.1],
     // 별점(3점 만점): ★1 클리어, ★2 기준 시간 안에 클리어, ★3 기준 시간 안 + 맞은 횟수가 기준 이하
     //  포인트는 별 수에 따라 [0개, 1개, 2개, 3개]일 때 이만큼. 별이 늘면 늘어난 만큼의 차액을 받아요.
     starPoints: [0, 5, 6, 8],
-    parTime: [220, 270, 330, 370, 400, 400, 480, 540, 570, 580], // 10스테이지 묶음마다 ★2 기준 시간(초)
-    parHits: [10, 12, 14, 16, 18, 20, 22, 24, 26, 28], // ★3 기준 맞은 횟수
+    parTime: [260, 300, 440, 440, 420], // 묶음마다 ★2 기준 시간(초)
+    parHits: [12, 14, 30, 30, 32], // ★3 기준 맞은 횟수
   },
 
   // ---------------- 적 등장 규칙 ----------------
@@ -304,7 +406,8 @@ export const CONFIG = {
   //  작은 왕곰팡이: 레벨 10마다 / 스테이지 보스(왕곰팡이): 상한 레벨(또는 10분)에 등장. 체력 수치는 enemies.miniboss / enemies.boss.
   boss: {
     // 10스테이지 묶음마다 보스 체력 배율(낮은 스테이지의 보스는 약하게)
-    hpByDecade: [0.45, 0.55, 0.65, 0.75, 0.85, 0.95, 1, 1.05, 1.1, 1.15],
+    hpByDecade: [0.35, 0.6, 0.85, 1.0, 1.1], // 묶음마다 보스 체력 배율(낮은 스테이지의 보스는 약하게)
+    damageByDecade: [0.7, 0.85, 1, 1, 1], // 묶음마다 보스 공격력 배율
     hpPerMini: 0.12, // 작은 왕곰팡이가 한 스테이지에서 나올 때마다 체력 +12%
     bannerTime: 3, // 등장·처치 안내 글자 시간
     spawnSlow: 1.6, // 보스가 있는 동안 일반 곰팡이 등장 간격 배율(1보다 크면 덜 나옴)
@@ -566,23 +669,23 @@ export const CONFIG = {
   //  per: 레벨 1당 오르는 값. 새 스테이지를 시작할 때마다 강화 카드·스킬은 초기화되지만 이건 그대로예요.
   //  효과를 바꾸려면 per 와 text 만 고치면 돼요(적용은 meta.js applyGear).
   meta: {
-    maxLevel: 50,
+    maxLevel: 25,
     cost: 1, // 한 번 올릴 때 드는 포인트
     items: [
-      { id: 'str', group: 'stat', name: '힘', glyph: '힘', color: '#ff9fa8', per: 1.5, text: '공격력 +{v}%', unit: '%' },
-      { id: 'agi', group: 'stat', name: '민첩', glyph: '민', color: '#8fd6bc', per: 0.6, text: '이동 속도 +{v}%', unit: '%' },
-      { id: 'vit', group: 'stat', name: '체력', glyph: '체', color: '#ffb4c8', per: 2, text: '최대 체력 +{v}', unit: '' },
-      { id: 'luck', group: 'stat', name: '행운', glyph: '운', color: '#ffe08a', per: 0.4, text: '치명타 +{v}% · 좋은 카드 확률↑', unit: '%' },
-      { id: 'wis', group: 'stat', name: '지혜', glyph: '지', color: '#a8dcf0', per: 1, text: '경험치 +{v}%', unit: '%' },
-      { id: 'hat', group: 'gear', name: '고깔 모자', icon: 'hat', color: '#c3a6ec', per: 1, text: '시작할 때 보호막 최대 체력의 {v}%', unit: '%' },
-      { id: 'shirt', group: 'gear', name: '비단 저고리', icon: 'shirt', color: '#ffb4a2', per: 0.4, text: '받는 피해 -{v}%', unit: '%' },
-      { id: 'pants', group: 'gear', name: '솜바지', icon: 'pants', color: '#9fd48c', per: 0.04, text: '체력이 초당 {v} 회복', unit: '' },
-      { id: 'shoes', group: 'gear', name: '꽃신', icon: 'shoes', color: '#f9bd7d', per: 1.5, text: '획득 범위 +{v}', unit: '' },
-      { id: 'weapon', group: 'gear', name: '떡메 방망이', icon: 'weapon', color: '#c9a27e', per: 1, text: '공격 속도 +{v}%', unit: '%' },
+      { id: 'str', group: 'stat', name: '힘', glyph: '힘', color: '#ff9fa8', per: 3, text: '공격력 +{v}%', unit: '%' },
+      { id: 'agi', group: 'stat', name: '민첩', glyph: '민', color: '#8fd6bc', per: 1.2, text: '이동 속도 +{v}%', unit: '%' },
+      { id: 'vit', group: 'stat', name: '체력', glyph: '체', color: '#ffb4c8', per: 4, text: '최대 체력 +{v}', unit: '' },
+      { id: 'luck', group: 'stat', name: '행운', glyph: '운', color: '#ffe08a', per: 0.8, text: '치명타 +{v}% · 좋은 카드 확률↑', unit: '%' },
+      { id: 'wis', group: 'stat', name: '지혜', glyph: '지', color: '#a8dcf0', per: 2, text: '경험치 +{v}%', unit: '%' },
+      { id: 'hat', group: 'gear', name: '고깔 모자', icon: 'hat', color: '#c3a6ec', per: 2, text: '시작할 때 보호막 최대 체력의 {v}%', unit: '%' },
+      { id: 'shirt', group: 'gear', name: '비단 저고리', icon: 'shirt', color: '#ffb4a2', per: 0.8, text: '받는 피해 -{v}%', unit: '%' },
+      { id: 'pants', group: 'gear', name: '솜바지', icon: 'pants', color: '#9fd48c', per: 0.08, text: '체력이 초당 {v} 회복', unit: '' },
+      { id: 'shoes', group: 'gear', name: '꽃신', icon: 'shoes', color: '#f9bd7d', per: 3, text: '획득 범위 +{v}', unit: '' },
+      { id: 'weapon', group: 'gear', name: '떡메 방망이', icon: 'weapon', color: '#c9a27e', per: 2, text: '공격 속도 +{v}%', unit: '%' },
     ],
   },
 
-  // ---------------- 스테이지 배경(10스테이지마다 바뀌는 떡 테마, 밝은 파스텔) ----------------
+  // ---------------- 스테이지 배경(5스테이지마다 바뀌는 떡 테마, 밝은 파스텔) ----------------
   //  deco: 바닥에 흩뿌려지는 무늬 종류(themes.js 가 그려요)
   themes: [
     { name: '말랑마을 방앗간', deco: 'dot', bg: '#fbeee4', ink: '#f5ddd0', outside: '#ecd3c6', edge: '#e6c2b2', swatch: '#ffd9c7' },
@@ -601,11 +704,11 @@ export const CONFIG = {
   //  unlock: 이 스테이지를 클리어하면 열려요. 한 판 동안만 붙는 작은 효과예요.
   dishes: [
     { id: 'tteokguk', name: '떡국', unlock: 0, desc: '최대 체력 +25 · 보호막 15%', hp: 25, barrierPct: 15, color: '#fff3d6' },
-    { id: 'tteokbokki', name: '떡볶이', unlock: 3, desc: '공격력 +12% · 치명타 +5%', dmg: 12, crit: 5, color: '#ff8a6a' },
-    { id: 'kkultteok', name: '꿀떡', unlock: 10, desc: '경험치 +15%', xp: 15, color: '#f6d27a' },
-    { id: 'injeolmi', name: '인절미', unlock: 20, desc: '이동 속도 +8% · 획득 범위 +20', speedPct: 8, pickup: 20, color: '#e9c98d' },
-    { id: 'sirutteok', name: '시루떡', unlock: 35, desc: '받는 피해 -6% · 체력 회복 +0.3/초', armor: 6, regen: 0.3, color: '#e7a4a4' },
-    { id: 'yaksik', name: '약식', unlock: 50, desc: '체력 회복 +0.6/초 · 최대 체력 +10', regen: 0.6, hp: 10, color: '#a98a6c' },
+    { id: 'tteokbokki', name: '떡볶이', unlock: 2, desc: '공격력 +12% · 치명타 +5%', dmg: 12, crit: 5, color: '#ff8a6a' },
+    { id: 'kkultteok', name: '꿀떡', unlock: 5, desc: '경험치 +15%', xp: 15, color: '#f6d27a' },
+    { id: 'injeolmi', name: '인절미', unlock: 10, desc: '이동 속도 +8% · 획득 범위 +20', speedPct: 8, pickup: 20, color: '#e9c98d' },
+    { id: 'sirutteok', name: '시루떡', unlock: 18, desc: '받는 피해 -6% · 체력 회복 +0.3/초', armor: 6, regen: 0.3, color: '#e7a4a4' },
+    { id: 'yaksik', name: '약식', unlock: 25, desc: '체력 회복 +0.6/초 · 최대 체력 +10', regen: 0.6, hp: 10, color: '#a98a6c' },
   ],
 
   // ---------------- 소리(직접 합성한 음악·효과음: 저작권 걱정 없음) ----------------

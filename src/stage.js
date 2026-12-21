@@ -4,11 +4,11 @@ import { CONFIG } from './config.js';
 
 const S = CONFIG.stage;
 
-export const current = { stage: 1, cap: 10, hpMul: 1, speedMul: 1, dmgMul: 1, xpMul: 1 };
+export const current = { stage: 1, cap: 10, hpMul: 1, speedMul: 1, dmgMul: 1, xpMul: 1, countMul: 1 };
 
-// 10스테이지 묶음 번호(0부터). 1~10 → 0, 11~20 → 1 …
+// 스테이지 묶음 번호(0부터). 1~10 → 0, 11~20 → 1 … (묶음마다 레벨 상한·적 종류·배경음이 바뀌어요)
 export function decadeOf(stage) {
-  return Math.max(0, Math.min(S.count / 10 - 1, Math.floor((stage - 1) / 10)));
+  return Math.max(0, Math.min(S.count / S.blockSize - 1, Math.floor((stage - 1) / S.blockSize)));
 }
 
 // 이 스테이지의 레벨 상한(10 / 20 / … / 100)
@@ -29,10 +29,12 @@ export function setStage(stage) {
   const n = Math.max(1, Math.min(S.count, Math.floor(stage) || 1));
   current.stage = n;
   current.cap = stageMaxLevel(n);
-  current.hpMul = 1 + S.hpPerStage * (n - 1);
+  const ease = S.easing[decadeOf(n)];
+  current.hpMul = (1 + S.hpPerStage * (n - 1)) * ease;
   current.speedMul = 1 + S.speedPerStage * (n - 1);
-  current.dmgMul = 1 + S.damagePerStage * (n - 1);
+  current.dmgMul = (1 + S.damagePerStage * (n - 1)) * ease;
   current.xpMul = S.xpMul[decadeOf(n)];
+  current.countMul = S.countMul[0] + (S.countMul[1] - S.countMul[0]) * ((n - 1) / Math.max(1, S.count - 1)); // 곰팡이 수 배율
   return current;
 }
 

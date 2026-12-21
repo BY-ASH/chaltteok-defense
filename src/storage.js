@@ -77,42 +77,49 @@ export function saveSfxOn(on) {
 }
 
 // ---------------- 진행 상황(클리어한 스테이지·별·장비 레벨) ----------------
-//  { v: 2, stars: { 스테이지: 별(1~3) }, gear: { 아이템: 레벨 }, stage: 마지막으로 고른 스테이지, dish: 마지막으로 고른 요리 }
+//  { v: 3, stars: { 스테이지: 별(1~3) }, gear: { 아이템: 레벨 }, stage: 마지막으로 고른 스테이지, dish: 마지막으로 고른 요리 }
 //  포인트는 저장하지 않고 "별로 번 포인트 - 장비에 쓴 포인트"로 계산해요(meta.js pointsLeft).
 //  같은 내용을 두 군데(본 저장 + 백업)에 저장해서, 한쪽이 깨져도 다른 쪽으로 되살려요.
 const KEY_META = 'chaltteok.meta';
 const KEY_META_BAK = 'chaltteok.meta.bak';
 
 // 어떤 모양으로 들어와도 안전한 진행 상황으로 다듬기(옛 저장 형식도 받아들여요)
+//  v3 이전(스테이지 100개 · 장비 최대 50레벨) 기록은 50스테이지 · 장비 25레벨에 맞춰 자동으로 옮겨요.
+export const MAX_STAGE = 50;
+export const MAX_GEAR = 25;
+
 export function normalizeMeta(m) {
-  const base = { v: 2, stars: {}, gear: {}, stage: 1, dish: 'tteokguk', cleared: 0 };
+  const base = { v: 3, stars: {}, gear: {}, stage: 1, dish: 'tteokguk', cleared: 0 };
   if (!m || typeof m !== 'object') return base;
   const stars = {};
   if (m.stars && typeof m.stars === 'object') {
     for (const k of Object.keys(m.stars)) {
       const n = Math.floor(Number(k));
       const v = Math.max(0, Math.min(3, Math.floor(Number(m.stars[k])) || 0));
-      if (n >= 1 && n <= 100 && v > 0) stars[n] = v;
+      if (n >= 1 && n <= MAX_STAGE && v > 0) stars[n] = v;
     }
   } else {
     // 옛 형식: cleared 번째까지 클리어(별 1개로 취급)
-    const c = Math.max(0, Math.min(100, Math.floor(Number(m.cleared)) || 0));
+    const c = Math.max(0, Math.min(MAX_STAGE, Math.floor(Number(m.cleared)) || 0));
     for (let i = 1; i <= c; i++) stars[i] = 1;
   }
+  const old = (Number(m.v) || 0) < 3; // 옛 장비 레벨(최대 50)은 절반으로
   const gear = {};
   if (m.gear && typeof m.gear === 'object') {
     for (const k of Object.keys(m.gear)) {
-      const v = Math.max(0, Math.min(50, Math.floor(Number(m.gear[k])) || 0));
+      let v = Math.max(0, Math.floor(Number(m.gear[k])) || 0);
+      if (old) v = Math.ceil(v / 2);
+      v = Math.min(MAX_GEAR, v);
       if (v > 0) gear[k] = v;
     }
   }
   const cleared = Object.keys(stars).reduce((mx, k) => Math.max(mx, Number(k)), 0);
   return {
-    v: 2,
+    v: 3,
     stars,
     gear,
     cleared,
-    stage: Math.max(1, Math.min(100, Math.floor(Number(m.stage)) || 1)),
+    stage: Math.max(1, Math.min(MAX_STAGE, Math.floor(Number(m.stage)) || 1)),
     dish: typeof m.dish === 'string' ? m.dish : 'tteokguk',
   };
 }

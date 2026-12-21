@@ -5,9 +5,9 @@ import { Input } from './input.js';
 import { Pool } from './pool.js';
 import { SpatialGrid } from './collision.js';
 import { createCamera, snapCamera, updateCamera } from './camera.js';
-import { createPlayer, updatePlayer, checkPlayerHits } from './player.js';
+import { createPlayer, updatePlayer, checkPlayerHits, checkEnemyShots } from './player.js';
 import {
-  makeEnemy, updateSpawning, updateEnemies, spawnEnemy, clearAllEnemies,
+  makeEnemy, updateSpawning, updateEnemies, updateEnemyShots, spawnEnemy, clearAllEnemies,
 } from './enemies.js';
 import { makeBullet, updateWeapons, updateBullets } from './weapons/index.js';
 import { updateItems } from './items.js';
@@ -38,6 +38,7 @@ import {
 const { width: MW, height: MH } = CONFIG.map; // 맵(넓은 떡판) 크기
 const { width: VW, height: VH } = CONFIG.view; // 화면(세로 9:16) 크기
 const PERF = CONFIG.performance;
+const PAGES = CONFIG.stage.count / CONFIG.stage.blockSize; // 스테이지 고르기 화면 쪽 수
 
 // ---------------- 캔버스 준비(세로 9:16 비율 유지 + 선명하게) ----------------
 //  화면에 들어가는 가장 큰 9:16 크기로 맞추고, 남는 공간은 여백(PC는 좌우, 길쭉한 폰은 위아래)으로 둬요.
@@ -113,6 +114,7 @@ const game = {
   player: createPlayer(null),
   enemies: new Pool(makeEnemy, PERF.enemyPoolSize),
   bullets: new Pool(makeBullet, PERF.bulletPoolSize),
+  eshots: [], // 도깨비불이 쏜 불꽃들
   gems: createGemPool(), // 경험치 구슬
   items: [],
   effects: [],
@@ -150,6 +152,7 @@ function startRun() {
   game.hintStep = 0;
   game.meta.dish = DISHES[game.dishIndex].id;
   game.enemies.clear();
+  game.eshots.length = 0;
   game.bullets.clear();
   game.gems.clear();
   game.effects.length = 0;
@@ -310,10 +313,10 @@ function openStages() {
 function updateStages() {
   let back = input.wasPressed('Escape');
   if (input.wasPressed('ArrowLeft', 'KeyA')) game.stagePage = Math.max(0, game.stagePage - 1);
-  if (input.wasPressed('ArrowRight', 'KeyD')) game.stagePage = Math.min(9, game.stagePage + 1);
+  if (input.wasPressed('ArrowRight', 'KeyD')) game.stagePage = Math.min(PAGES - 1, game.stagePage + 1);
   for (const c of input.clicks) {
     if (hitCircle(c, STAGES_LAYOUT.prev)) game.stagePage = Math.max(0, game.stagePage - 1);
-    else if (hitCircle(c, STAGES_LAYOUT.next)) game.stagePage = Math.min(9, game.stagePage + 1);
+    else if (hitCircle(c, STAGES_LAYOUT.next)) game.stagePage = Math.min(PAGES - 1, game.stagePage + 1);
     else if (hitRect(c, STAGES_LAYOUT.back)) back = true;
     else {
       for (const cell of STAGES_LAYOUT.cells) {
@@ -459,12 +462,14 @@ function updatePlay(dt) {
   rebuildGrid();
   updateSpawning(game, dt);
   updateEnemies(game, dt);
+  updateEnemyShots(game, dt);
   game.enemies.sweep();
 
   rebuildGrid();
   updateWeapons(game, dt);
   updateBullets(game, dt);
   checkPlayerHits(game);
+  checkEnemyShots(game);
   updateItems(game, dt);
   game.enemies.sweep();
   game.bullets.sweep();

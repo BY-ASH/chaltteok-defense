@@ -21,7 +21,8 @@ export function spawnInterval(runTime, level = 1) {
 
 // 한 번에 등장하는 적 수
 export function spawnBatch(runTime, level = 1) {
-  return Math.floor(S.batchBase + S.batchPerStep * (difficulty(runTime) - 1) + D.countPerLevel * over(level));
+  const n = (S.batchBase + S.batchPerStep * (difficulty(runTime) - 1) + D.countPerLevel * over(level)) * current.countMul;
+  return Math.floor(n) + (Math.random() < n - Math.floor(n) ? 1 : 0); // 소수 부분은 확률로 한 마리 더
 }
 
 export function enemySpeedMultiplier(runTime, level = 1) {

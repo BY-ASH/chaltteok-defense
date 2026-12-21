@@ -1,5 +1,5 @@
 // 장비를 떡에게 입혀서 보여줘요(고깔 모자·저고리 고름·솜바지 단·꽃신·떡메).
-// 올린 레벨이 1 이상인 장비만 보이고, 레벨 25 이상은 금빛 테두리, 50은 반짝이가 붙어요. 설정에서 끌 수 있어요.
+// 올린 레벨이 1 이상인 장비만 보이고, 레벨 12 이상은 금빛 테두리, 25(최대)는 반짝이가 붙어요. 설정에서 끌 수 있어요.
 import { gearLevel } from './meta.js';
 
 const GOLD = '#f6c85f';
@@ -31,7 +31,7 @@ export function drawGearWear(ctx, x, y, r, meta, s = {}) {
   const top = cy - ry;
   const look = (s.lookX || 0) * r * 0.08;
   const lv = (id) => gearLevel(meta, id);
-  const trim = (id) => (lv(id) >= 25 ? GOLD : '#ffffff');
+  const trim = (id) => (lv(id) >= 12 ? GOLD : '#ffffff');
 
   // 솜바지 단 + 꽃신(발 위에 덮어서)
   for (const side of [-1, 1]) {
@@ -79,7 +79,7 @@ export function drawGearWear(ctx, x, y, r, meta, s = {}) {
     ctx.beginPath();
     ctx.arc(bx, by, r * 0.075, 0, Math.PI * 2);
     ctx.fill();
-    if (lv('shirt') >= 50) sparkle(ctx, bx + r * 0.38, by - r * 0.12, r * 0.12);
+    if (lv('shirt') >= 25) sparkle(ctx, bx + r * 0.38, by - r * 0.12, r * 0.12);
   }
 
   // 고깔 모자(머리 위)
@@ -104,7 +104,7 @@ export function drawGearWear(ctx, x, y, r, meta, s = {}) {
     ctx.beginPath();
     ctx.ellipse(hx - r * 0.12, hy - r * 0.36, r * 0.05, r * 0.2, 0.3, 0, Math.PI * 2);
     ctx.fill();
-    if (lv('hat') >= 50) sparkle(ctx, hx + r * 0.42, hy - r * 0.62, r * 0.14);
+    if (lv('hat') >= 25) sparkle(ctx, hx + r * 0.42, hy - r * 0.62, r * 0.14);
   }
 
   // 떡메 방망이(오른쪽 손에)
@@ -126,7 +126,7 @@ export function drawGearWear(ctx, x, y, r, meta, s = {}) {
     ctx.beginPath();
     ctx.roundRect(-r * 0.24, -r * 0.74, r * 0.48, r * 0.05, r * 0.02);
     ctx.fill();
-    if (lv('weapon') >= 50) sparkle(ctx, r * 0.3, -r * 0.95, r * 0.12);
+    if (lv('weapon') >= 25) sparkle(ctx, r * 0.3, -r * 0.95, r * 0.12);
     ctx.restore();
   }
 }

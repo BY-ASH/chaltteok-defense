@@ -9,9 +9,10 @@ import { sfx } from './audio.js';
 import { inView } from './camera.js';
 import { vibrate } from './haptics.js';
 import { current, decadeOf } from './stage.js';
+import { activeFactions, newestFaction, factionOfType } from './world.js';
 
 const TYPES = CONFIG.enemies;
-const TYPE_IDS = Object.keys(TYPES).filter((id) => !TYPES[id].isBoss); // 일반 곰팡이(보스 제외)
+const TYPE_IDS = Object.keys(TYPES).filter((id) => !TYPES[id].isBoss); // 일반 적(보스 제외)
 const BOSS = CONFIG.boss;
 const SIKHYE_SLOW = CONFIG.weapons.sikhye.slow;
 const { width: VW, height: VH } = CONFIG.view;
@@ -35,16 +36,26 @@ export function makeEnemy() {
     frostT: 0, // 얼어붙은 모습으로 그리는 남은 시간
     phase: 0, // 말랑말랑 흔들림용
     entered: false, // 화면 안으로 한 번이라도 들어왔는지
+    aiT: 0, aiState: 'orbit', ang: 0, // 까치(빙빙 돌다 급강하)·도둑 까치 행동용
+    carry: 0, // 도둑 까치가 훔친 경험치(쓰러뜨리면 돌려줘요)
+    shotT: 0, // 도깨비불이 다음 불꽃을 쏘기까지
+    summonType: 'blob', // 보스가 부르는 졸개 종류
   };
 }
 
-// 지금(생존 시간 기준) 어떤 종류를 뽑을지(가중치 랜덤)
-function pickType(runTime) {
+// 지금(스테이지·생존 시간 기준) 어떤 종류를 뽑을지(가중치 랜덤)
+//  이 스테이지에 나오는 진영(곰팡이·쥐·굳은 떡·까치·도깨비불)의 적만 나오고, 가장 새로 등장한 진영이 조금 더 자주 나와요.
+function pickType(runTime, stage) {
+  const act = activeFactions(stage);
+  const newest = newestFaction(stage);
   let total = 0;
   const weights = TYPE_IDS.map((id) => {
     const t = TYPES[id];
+    const fac = act.find((f) => f.id === factionOfType(id));
+    if (!fac) return 0;
     const steps = Math.max(0, runTime - t.startTime) / CONFIG.difficulty.stepSeconds;
-    const w = runTime >= t.startTime ? t.weight + t.weightPerStep * steps : 0;
+    let w = runTime >= t.startTime ? t.weight + t.weightPerStep * steps : 0;
+    if (fac === newest && act.length > 1) w *= fac.newestBoost;
     total += w;
     return w;
   });
@@ -53,7 +64,7 @@ function pickType(runTime) {
     roll -= weights[i];
     if (roll <= 0) return TYPE_IDS[i];
   }
-  return TYPE_IDS[0];
+  return 'spore';
 }
 
 // 지금 보이는 화면의 가장자리 바로 바깥에서 등장(넓은 맵이라 맵 끝이 아니라 화면 끝 기준)
@@ -88,6 +99,13 @@ export function spawnEnemy(game, typeId) {
   e.frostT = 0;
   e.phase = Math.random() * Math.PI * 2;
   e.entered = false;
+  e.carry = 0;
+  e.aiT = 1.2 + Math.random() * 1.6;
+  e.aiState = e.behavior === 'thief' ? 'player' : 'orbit';
+  e.ang = Math.atan2(e.y - game.player.y, e.x - game.player.x);
+  e.dirX = Math.random() < 0.5 ? 1 : -1; // 까치가 도는 방향
+  e.dirY = 0;
+  e.shotT = 1 + Math.random() * 1.5;
 
   if (e.behavior === 'straight') {
     // 등장할 때 떡 쪽을 향해 출발하고, 이후로는 방향을 바꾸지 않아요
@@ -109,7 +127,7 @@ export function updateSpawning(game, dt) {
   if (game.spawnTimer > 0) return;
   game.spawnTimer += spawnInterval(game.runTime, game.level) * (game.boss ? BOSS.spawnSlow : 1);
   const n = spawnBatch(game.runTime, game.level);
-  for (let i = 0; i < n; i++) spawnEnemy(game, pickType(game.runTime));
+  for (let i = 0; i < n; i++) spawnEnemy(game, pickType(game.runTime, current.stage));
 }
 
 // ---------------- 보스: 왕곰팡이 ----------------
@@ -120,9 +138,12 @@ function showBanner(game, text, color) {
 // 화면 위쪽 바깥에서 등장. kind: 'mini'(작은 왕곰팡이) | 'stage'(스테이지 보스)
 export function spawnBoss(game, kind = 'stage') {
   const mini = kind === 'mini';
-  const t = mini ? TYPES.miniboss : TYPES.boss;
+  const fac = newestFaction(current.stage); // 이 스테이지에서 가장 새로 등장한 진영이 보스를 보내요
+  const typeId = mini ? fac.mini : fac.boss;
+  const t = TYPES[typeId];
   const e = game.enemies.acquire();
-  e.type = mini ? 'miniboss' : 'boss';
+  e.type = typeId;
+  e.summonType = fac.summon;
   e.boss = true;
   e.mini = mini;
   e.behavior = 'chase';
@@ -133,7 +154,7 @@ export function spawnBoss(game, kind = 'stage') {
   e.speed = t.speed;
   const grow = (mini ? 1 + BOSS.hpPerMini * game.miniIndex : 1) * BOSS.hpByDecade[decadeOf(current.stage)]; // 작은 왕곰팡이는 나올 때마다 조금씩 단단해져요
   e.maxHp = e.hp = t.hp * grow * enemyHpMultiplier(0, game.level);
-  e.damage = t.damage * enemyDamageMultiplier(game.level);
+  e.damage = t.damage * enemyDamageMultiplier(game.level) * BOSS.damageByDecade[decadeOf(current.stage)];
   e.flash = 0;
   e.orbCD = e.boomCD = e.slowT = e.skillCD = e.stunT = e.frostT = 0;
   e.phase = 0;
@@ -146,7 +167,7 @@ export function spawnBoss(game, kind = 'stage') {
   game.boss = e;
   if (mini) game.miniIndex++;
   else game.stageBossSpawned = true;
-  showBanner(game, mini ? '작은 왕곰팡이 등장!' : '스테이지 보스 등장!!', mini ? '#3f9b8f' : '#c0507a');
+  showBanner(game, mini ? `${t.name} 등장!` : `${t.name} 등장!!`, mini ? '#3f9b8f' : '#c0507a');
   sfx('bossAppear');
   vibrate(mini ? [50, 40, 80] : [80, 50, 120, 50, 160]);
   addRing(game, e.x, e.y, mini ? 120 : 160, t.color);
@@ -169,7 +190,7 @@ function updateBoss(game, e, dt, slow) {
     if (e.summonT <= 0) {
       e.summonT = B.summon.every;
       for (let i = 0; i < B.summon.count; i++) {
-        const m = spawnEnemy(game, B.summon.type);
+        const m = spawnEnemy(game, e.summonType);
         if (!m) break;
         const a = (i / B.summon.count) * Math.PI * 2 + Math.random();
         m.x = e.x + Math.cos(a) * (e.r + 16);
@@ -230,11 +251,11 @@ function onBossKilled(game, e) {
   sfx('bossDie');
   if (mini) {
     game.pendingSpecial++; // 레벨업 카드와 별개로 '특수 강화 카드'를 골라요
-    addText(game, e.x, e.y - e.r, '작은 왕곰팡이 처치!', '#3f9b8f');
+    addText(game, e.x, e.y - e.r, `${TYPES[e.type].name} 처치!`, '#3f9b8f');
     showBanner(game, '특수 강화 카드를 얻어요!', '#e0a020');
   } else {
     game.stageCleared = true; // main.js 가 알아채고 클리어 화면으로 가요
-    addText(game, e.x, e.y - e.r, '스테이지 보스 처치!', '#e0a020');
+    addText(game, e.x, e.y - e.r, `${TYPES[e.type].name} 처치!`, '#e0a020');
     showBanner(game, '스테이지 클리어!', '#e0a020');
   }
 }
@@ -285,10 +306,99 @@ export function updateEnemies(game, dt) {
       let mx = (dx / d) * e.speed;
       let my = (dy / d) * e.speed;
       if (e.behavior === 'zigzag') {
-        // 날쌘 곰팡이: 다가오면서 좌우로 흔들려요
+        // 날쌘 곰팡이·도깨비불: 다가오면서 좌우로 흔들려요
         const w = Math.sin(e.phase * 0.7) * TYPES[e.type].zigzag * e.speed;
         mx += (-dy / d) * w;
         my += (dx / d) * w;
+      } else if (e.behavior === 'swoop') {
+        // 까치: 떡 주위를 빙빙 돌다가 갑자기 급강하
+        e.aiT -= dt;
+        if (e.aiState === 'orbit') {
+          e.ang += dt * 1.5 * e.dirX;
+          const tx = p.x + Math.cos(e.ang) * 250;
+          const ty = p.y + Math.sin(e.ang) * 250;
+          const td = Math.hypot(tx - e.x, ty - e.y) || 1;
+          mx = ((tx - e.x) / td) * e.speed * 1.2;
+          my = ((ty - e.y) / td) * e.speed * 1.2;
+          if (e.aiT <= 0) { // 급강하 시작: 이때의 떡 쪽으로 곧장
+            e.aiState = 'dive';
+            e.aiT = 0.75;
+            e.vx = dx / d;
+            e.vy = dy / d;
+          }
+        } else {
+          mx = e.vx * e.speed * 2.7;
+          my = e.vy * e.speed * 2.7;
+          if (e.aiT <= 0) {
+            e.aiState = 'orbit';
+            e.aiT = 1.6 + Math.random() * 1.6;
+            e.ang = Math.atan2(e.y - p.y, e.x - p.x);
+          }
+        }
+      } else if (e.behavior === 'thief') {
+        // 떡 도둑 까치: 경험치 구슬을 훔쳐서 달아나요(쓰러뜨리면 돌려줘요)
+        if (e.carry > 0) {
+          mx = (-dx / d) * e.speed * 1.2;
+          my = (-dy / d) * e.speed * 1.2;
+          if (d > 850) e.alive = false; // 멀리 달아나면 구슬도 잃어요
+        } else {
+          e.aiT -= dt;
+          if (e.aiT <= 0) { // 가까운 구슬 찾기(0.3초마다)
+            e.aiT = 0.3;
+            e.aiState = 'player';
+            let best = 650 * 650;
+            const gl = game.gems.active;
+            for (let k = 0; k < gl.length; k++) {
+              const g = gl[k];
+              if (!g.alive) continue;
+              const gd = (g.x - e.x) ** 2 + (g.y - e.y) ** 2;
+              if (gd < best) {
+                best = gd;
+                e.dirX = g.x;
+                e.dirY = g.y;
+                e.aiState = 'gem';
+              }
+            }
+          }
+          if (e.aiState === 'gem') {
+            const gx = e.dirX - e.x;
+            const gy = e.dirY - e.y;
+            const gd = Math.hypot(gx, gy) || 1;
+            mx = (gx / gd) * e.speed * 1.1;
+            my = (gy / gd) * e.speed * 1.1;
+            if (gd < 24) { // 도착: 근처 구슬을 낚아채요
+              const gl = game.gems.active;
+              for (let k = 0; k < gl.length; k++) {
+                const g = gl[k];
+                if (g.alive && (g.x - e.x) ** 2 + (g.y - e.y) ** 2 < 900) {
+                  e.carry += g.value;
+                  g.alive = false;
+                  break;
+                }
+              }
+              e.aiState = 'player';
+              e.aiT = 0;
+              if (e.carry > 0) addText(game, e.x, e.y - e.r - 8, '구슬 도둑!', '#7a6d8c');
+            }
+          }
+        }
+      } else if (e.behavior === 'shooter') {
+        // 불꽃 도깨비불: 적당히 떨어져서 불꽃을 쏴요
+        const S = TYPES[e.type].shoot;
+        if (d > S.hold) {
+          // 다가오기(기본 이동)
+        } else if (d < S.hold * 0.7) {
+          mx = (-dx / d) * e.speed;
+          my = (-dy / d) * e.speed;
+        } else {
+          mx = (-dy / d) * e.speed * 0.7;
+          my = (dx / d) * e.speed * 0.7;
+        }
+        e.shotT -= dt;
+        if (e.shotT <= 0 && d < 640 && inView(game.cam, e.x, e.y, 40)) {
+          e.shotT = S.every * (0.8 + Math.random() * 0.4);
+          fireShot(game, e, dx / d, dy / d, S);
+        }
       }
 
       // 서로 겹치지 않게 살짝 밀어내기
@@ -346,7 +456,12 @@ export function killEnemy(game, e) {
     onBossKilled(game, e);
     return;
   }
-  spawnGem(game, e.x, e.y, TYPES[e.type].xp); // 경험치 구슬 떨구기
+  spawnGem(game, e.x, e.y, TYPES[e.type].xp / current.countMul); // 경험치 구슬 떨구기(적이 많은 만큼 한 마리 값은 작아요)
+  if (e.carry > 0) { // 도둑 까치가 훔친 구슬을 돌려줘요
+    spawnGem(game, e.x, e.y, e.carry);
+    addText(game, e.x, e.y - e.r - 8, '구슬을 되찾았어요!', '#e0a020');
+    e.carry = 0;
+  }
   const kp = game.player;
   if (kp.killHeal > 0 && kp.hp > 0) kp.hp = Math.min(kp.maxHp, kp.hp + kp.killHeal);
   const split = TYPES[e.type].split;
@@ -368,4 +483,33 @@ export function clearAllEnemies(game) {
     if (e.alive) addPop(game, e.x, e.y, e.r, TYPES[e.type].color);
   }
   game.enemies.clear();
+  game.eshots.length = 0;
+}
+
+// ---------------- 도깨비불이 쏘는 불꽃 ----------------
+const MAX_SHOTS = 80;
+
+function fireShot(game, e, ux, uy, S) {
+  if (game.eshots.length >= MAX_SHOTS) return;
+  const ratio = e.damage / TYPES[e.type].damage; // 스테이지·레벨에 따라 세진 만큼 불꽃도 세져요
+  game.eshots.push({ x: e.x, y: e.y, vx: ux * S.speed, vy: uy * S.speed, r: 9, life: S.life, dmg: S.damage * ratio });
+}
+
+// 불꽃 움직이기(얼음·시간 멈춤 동안은 멈춰요). 떡과 부딪히면 player.js checkEnemyShots 가 처리해요
+export function updateEnemyShots(game, dt) {
+  if (game.freezeTimer > 0) return;
+  const list = game.eshots;
+  let i = 0;
+  while (i < list.length) {
+    const sh = list[i];
+    sh.x += sh.vx * dt;
+    sh.y += sh.vy * dt;
+    sh.life -= dt;
+    if (sh.life <= 0) {
+      list[i] = list[list.length - 1];
+      list.pop();
+    } else {
+      i++;
+    }
+  }
 }
