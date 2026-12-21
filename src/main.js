@@ -19,6 +19,7 @@ import {
   drawGame, drawTitle, TITLE_LAYOUT, HUD_LAYOUT, PAUSE_LAYOUT, GAMEOVER_LAYOUT, LEVELUP_LAYOUT, SKILL_LAYOUT,
 } from './render.js';
 import { SKINS, skinIndexById } from './skins/index.js';
+import { GUIDE_LAYOUT, GUIDE_PAGES } from './guideUi.js';
 import {
   loadBestLevel, saveBestLevel, loadBestTime, saveBestTime, loadSkinId, saveSkinId,
 } from './storage.js';
@@ -71,6 +72,7 @@ const game = {
   resolvingLevel: 1, // 지금 카드를 고르는 중인 레벨
   levelupTimer: 0, // 카드가 뜬 직후 선택을 막는 시간
   kills: 0,
+  guide: null, // 시작 화면에서 열린 이야기·설명서 { kind: 'story'|'quick'|'manual', page }
   boss: null, // 지금 싸우는 왕곰팡이(없으면 null)
   bossIndex: 0, // 지금까지 나온 보스 수
   bossKills: 0, // 처치한 보스 수
@@ -155,7 +157,31 @@ function rebuildGrid() {
 }
 
 // ---------------- 상태별 업데이트 ----------------
+// 이야기·설명서가 열려 있을 때의 입력: ◀ ▶ 쪽 넘기기, 닫기
+function updateGuide() {
+  const g = game.guide;
+  const last = GUIDE_PAGES[g.kind].length - 1;
+  const multi = last > 0;
+  let close = input.wasPressed('Escape', 'Enter', 'NumpadEnter');
+  if (multi && input.wasPressed('ArrowLeft', 'KeyA')) g.page = Math.max(0, g.page - 1);
+  if (multi && input.wasPressed('ArrowRight', 'KeyD')) g.page = Math.min(last, g.page + 1);
+  const closeBtn = multi ? GUIDE_LAYOUT.close : { ...GUIDE_LAYOUT.close, x: (CONFIG.view.width - GUIDE_LAYOUT.close.w) / 2 };
+  for (const c of input.clicks) {
+    if (hitRect(c, closeBtn)) close = true;
+    else if (multi && hitRect(c, GUIDE_LAYOUT.prev)) g.page = Math.max(0, g.page - 1);
+    else if (multi && hitRect(c, GUIDE_LAYOUT.next)) g.page = Math.min(last, g.page + 1);
+  }
+  if (close) {
+    game.guide = null;
+    input.cancelPointer();
+  }
+}
+
 function updateTitle() {
+  if (game.guide) {
+    updateGuide();
+    return;
+  }
   if (input.wasPressed('ArrowLeft', 'KeyA')) changeSkin(-1);
   if (input.wasPressed('ArrowRight', 'KeyD')) changeSkin(1);
   let start = input.wasPressed('Enter', 'NumpadEnter');
@@ -163,7 +189,11 @@ function updateTitle() {
     if (hitCircle(c, TITLE_LAYOUT.prev)) changeSkin(-1);
     else if (hitCircle(c, TITLE_LAYOUT.next)) changeSkin(1);
     else if (hitRect(c, TITLE_LAYOUT.start)) start = true;
+    else if (hitRect(c, TITLE_LAYOUT.story)) game.guide = { kind: 'story', page: 0 };
+    else if (hitRect(c, TITLE_LAYOUT.quick)) game.guide = { kind: 'quick', page: 0 };
+    else if (hitRect(c, TITLE_LAYOUT.manual)) game.guide = { kind: 'manual', page: 0 };
   }
+  if (game.guide) return; // 방금 설명서를 열었으면 이번 프레임엔 시작하지 않아요
   if (start) {
     if (input.usingTouch) enterFullscreen();
     startRun();

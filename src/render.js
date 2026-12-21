@@ -6,6 +6,7 @@ import { cardInfo, upgradeName } from './upgrades.js';
 import { drawWeaponsUnder, drawWeaponsOver } from './weapons/index.js';
 import { barrierMax, bodyScale } from './player.js';
 import { drawSkillsOver, drawSkillIcon } from './skills/index.js';
+import { drawGuide } from './guideUi.js';
 import { drawEnemy } from './enemyArt.js';
 import { inView } from './camera.js';
 
@@ -22,7 +23,11 @@ export const TITLE_LAYOUT = {
   preview: { x: W / 2, y: 440, r: 64 },
   prev: { x: W / 2 - 170, y: 440, r: 36 },
   next: { x: W / 2 + 170, y: 440, r: 36 },
-  start: { x: W / 2 - 150, y: 650, w: 300, h: 76 },
+  start: { x: W / 2 - 150, y: 640, w: 300, h: 76 },
+  // 이야기 · 조작법 · 설명서 (시작 화면에서 열려요)
+  story: { x: 28, y: 740, w: 148, h: 64 },
+  quick: { x: 196, y: 740, w: 148, h: 64 },
+  manual: { x: 364, y: 740, w: 148, h: 64 },
 };
 
 // 플레이 중 일시정지 버튼(오른쪽 위)
@@ -586,13 +591,16 @@ export function drawTitle(ctx, game) {
   const touch = game.input?.usingTouch;
   button(ctx, L.start, touch ? '시작하기' : 'Enter  시작');
 
-  const help = touch
-    ? ['이동: 아래쪽을 누른 채 끌기(조이스틱) 또는 가고 싶은 곳을 톡', '공격: 자동  ·  떡 고르기: ◀ ▶', '일시정지: 오른쪽 위 Ⅱ 버튼']
-    : ['이동: 방향키 / WASD / 마우스 클릭·드래그', '공격: 자동  ·  떡 고르기: ← →', '일시정지: P'];
-  help.forEach((line, i) => text(ctx, line, W / 2, 790 + i * 26, 15, TEXT_SOFT, 'center', 'normal'));
+  // 이야기·설명서 버튼
+  button(ctx, L.story, '이야기', '#c3a6ec');
+  button(ctx, L.quick, '조작법', '#8fd6bc');
+  button(ctx, L.manual, '설명서', '#7fb5e8');
+  text(ctx, '처음이라면 "조작법"을 먼저 눌러 보세요!', W / 2, 840, 16, TEXT_SOFT, 'center', 'normal');
   if (game.best > 0) {
-    text(ctx, `최고 기록: 레벨 ${game.best}  ·  생존 ${formatTime(game.bestTime)}`, W / 2, 900, 17, '#e8a594');
+    text(ctx, `최고 기록: 레벨 ${game.best}  ·  생존 ${formatTime(game.bestTime)}`, W / 2, 895, 17, '#e8a594');
   }
+
+  if (game.guide) drawGuide(ctx, game);
 }
 
 export function drawGame(ctx, game) {

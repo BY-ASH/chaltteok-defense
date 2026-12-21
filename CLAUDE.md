@@ -48,6 +48,8 @@ src/
   enemies.js            곰팡이 등장·이동·피해
   items.js              아이템 등장·소멸·효과
   level.js              생존 시간에 따른 난이도 공식, 시간 표시(formatTime)
+  guideData.js          이야기·간단 조작법·상세 사용법의 글 내용(config 숫자를 가져와 자동 반영)
+  guideUi.js            이야기·설명서 화면 그리기(쪽 넘기기, 그림, 줄바꿈)
   xp.js                 경험치 구슬(드랍·끌려옴), 레벨업 필요 경험치
   upgrades.js           강화 카드 뽑기(등급 확률)·적용
   effects.js            터짐·파동·글자 효과
@@ -110,6 +112,13 @@ src/
 - 공격력·공격 속도·사거리 강화와 연사 아이템은 모든 무기에 적용. 발사체 수·관통은 떡꼬치 전용.
 - **새 무기 추가**: `src/weapons/`에 파일 하나(`id`, `init(w)`, `update(game, dt, w)`, `drawUnder/drawOver`, `describe(level)`) → `weapons/index.js`의 `MODULES`에 등록 → `config.weapons`에 수치 항목.
 - 무기 상태는 `player.weaponList`에 있어서 새 판을 시작하면 처음으로 돌아간다.
+
+## 이야기와 설명서 (시작 화면)
+
+- 시작 화면 아래 버튼 3개: **이야기**(말랑마을 방앗간 이야기 4쪽) · **조작법**(간단 조작법 1쪽, 모바일/PC) · **설명서**(상세 사용법 7쪽: 목표·곰팡이·무기·강화 카드·아이템·스킬/보스·꿀팁).
+- 글은 `guideData.js`에 블록 단위(`p`/`h`/`row`/`key`/`ill`)로 있다. 수치는 `config.js`에서 읽어 오므로 밸런스를 바꾸면 설명서도 같이 바뀐다.
+- 새 내용 추가: `guideData.js`의 `MANUAL`에 페이지(또는 블록)를 추가하면 된다. 칸을 넘치지 않는지는 개발자 콘솔에서 `(await import('/src/guideUi.js')).guideSpare(ctx, 'manual', 페이지번호)`로 확인(남는 높이, 음수면 넘침).
+- 조작: 쪽 넘기기는 ◀ ▶ 버튼 또는 ← → 키, 닫기는 닫기 버튼 또는 Esc/Enter.
 
 ## 특수 스킬 3종
 

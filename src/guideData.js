@@ -1,0 +1,165 @@
+// 이야기와 설명서의 글 내용. 숫자는 config.js 에서 가져와서, 수치를 바꾸면 설명서도 같이 바뀌어요.
+//  페이지 = { title, blocks: [...] }
+//  블록 종류:
+//    { t: 'p',   text, size?, color?, bold? }            문단(자동 줄바꿈)
+//    { t: 'h',   text }                                  작은 제목
+//    { t: 'row', icon: { k, id }, title, text }          그림 + 제목 + 설명
+//    { t: 'key', key, text }                             키·동작 칩 + 설명
+//    { t: 'ill', id, h }                                 그림(guideUi.js 의 ILLUSTRATIONS)
+//    { t: 'gap', h }                                     빈 칸
+import { CONFIG } from './config.js';
+
+const C = CONFIG;
+const I = C.items.types;
+const W = C.weapons;
+const S = C.skills;
+const rar = C.upgrades.rarities;
+
+// ---------------- 이야기 ----------------
+export const STORY = [
+  {
+    title: '말랑마을 방앗간',
+    blocks: [
+      { t: 'ill', id: 'family', h: 270 },
+      { t: 'p', size: 21, text: '아주 먼 옛날, 말랑마을에는 맛있는 떡을 만드는 방앗간이 있었어요.' },
+      { t: 'p', size: 21, text: '찰떡, 쑥떡, 팥떡은 이 방앗간에서 태어난 말랑말랑한 떡 삼형제랍니다. 마을 사람들은 모두 삼형제의 떡을 좋아했어요.' },
+    ],
+  },
+  {
+    title: '눅눅한 장마',
+    blocks: [
+      { t: 'ill', id: 'rain', h: 270 },
+      { t: 'p', size: 21, text: '그런데 어느 해, 지루한 장마가 며칠이고 이어졌어요.' },
+      { t: 'p', size: 21, text: '눅눅해진 방앗간 구석에서 포자들이 하나둘 눈을 떴어요. 포자, 동글곰팡이, 곰팡이 덩어리…' },
+      { t: 'p', size: 21, text: '곰팡이 군단은 방앗간의 떡을 모두 눅눅하게 만들려고 몰려오기 시작했어요!' },
+    ],
+  },
+  {
+    title: '왕곰팡이의 등장',
+    blocks: [
+      { t: 'ill', id: 'boss', h: 270 },
+      { t: 'p', size: 21, text: '곰팡이 군단의 우두머리, 왕곰팡이가 왕관을 쓰고 나타났어요.' },
+      { t: 'p', size: 21, text: '"방앗간의 떡은 이제 모두 내 것이다!"' },
+      { t: 'p', size: 21, text: '왕곰팡이는 졸개를 부르고, 몸을 날려 돌진해 와요. 조심하세요!' },
+    ],
+  },
+  {
+    title: '찰떡방위대 출동!',
+    blocks: [
+      { t: 'ill', id: 'squad', h: 270 },
+      { t: 'p', size: 21, text: '떡 삼형제는 힘을 모아 "찰떡방위대"를 만들었어요.' },
+      { t: 'p', size: 21, text: '쓰러진 곰팡이에게서 떨어지는 떡고물을 모으면 점점 강해지고, 꽃잎 회오리나 거대 떡 같은 비장의 기술도 깨울 수 있어요.' },
+      { t: 'p', size: 21, text: '말랑마을의 마지막 방앗간을 끝까지 지켜 주세요!', color: '#e0705a', bold: true },
+    ],
+  },
+];
+
+// ---------------- 간단 조작법 ----------------
+export const QUICK = [
+  {
+    title: '간단 조작법',
+    blocks: [
+      { t: 'h', text: '모바일' },
+      { t: 'key', key: '이동', text: '화면 아래쪽을 누른 채 끌기(조이스틱)' },
+      { t: 'key', key: '이동', text: '또는 가고 싶은 곳을 톡 터치' },
+      { t: 'key', key: '스킬', text: '오른쪽 아래 둥근 버튼' },
+      { t: 'key', key: '멈춤', text: '오른쪽 위 Ⅱ 버튼' },
+      { t: 'key', key: '카드', text: '카드를 톡 터치' },
+      { t: 'gap', h: 10 },
+      { t: 'h', text: 'PC' },
+      { t: 'key', key: '이동', text: '방향키 / WASD, 마우스 클릭·드래그' },
+      { t: 'key', key: '스킬', text: '1 · 2 · 3 키 (스페이스 = 첫 스킬)' },
+      { t: 'key', key: '멈춤', text: 'P 키 (Esc = 타이틀로)' },
+      { t: 'key', key: '카드', text: '1 · 2 · 3 키 또는 클릭' },
+      { t: 'gap', h: 10 },
+      { t: 'p', text: '공격은 모두 자동이에요. 움직이는 데만 집중하세요!', color: '#e0705a', bold: true },
+    ],
+  },
+];
+
+// ---------------- 상세 사용법 ----------------
+const step = C.difficulty.stepSeconds;
+
+export const MANUAL = [
+  {
+    title: '1. 게임 목표와 진행',
+    blocks: [
+      { t: 'p', text: '목표: 곰팡이 군단에게 쓰러지지 않고 최대한 오래 살아남기!', bold: true },
+      { t: 'gap', h: 6 },
+      { t: 'row', icon: { k: 'text', id: '①' }, title: '움직이며 피하기', text: '이동만 직접 해요. 공격은 가까운 곰팡이를 향해 자동으로 나가요.' },
+      { t: 'row', icon: { k: 'gem', id: 'mint' }, title: '떡고물 모으기', text: '곰팡이를 잡으면 경험치 구슬이 떨어져요. 가까이 가면 빨려 들어와요.' },
+      { t: 'row', icon: { k: 'text', id: '↑' }, title: '레벨업 카드 고르기', text: '경험치가 차면 게임이 멈추고 강화 카드 3장 중 1장을 골라요.' },
+      { t: 'row', icon: { k: 'text', id: '⏱' }, title: '점점 강해지는 곰팡이', text: `살아남은 시간이 길수록(${step}초마다) 곰팡이가 더 많이, 더 세게 몰려와요.` },
+      { t: 'row', icon: { k: 'text', id: '♥' }, title: '체력 0이면 끝', text: '최고 레벨과 최고 생존 시간은 이 기기에 저장돼요. 새 판은 항상 처음부터예요.' },
+    ],
+  },
+  {
+    title: '2. 곰팡이 군단',
+    blocks: [
+      { t: 'row', icon: { k: 'enemy', id: 'spore' }, title: C.enemies.spore.name, text: '작고 빨라요. 한 방향으로 쭉 날아가요. 길목에서 비켜 주세요.' },
+      { t: 'row', icon: { k: 'enemy', id: 'blob' }, title: C.enemies.blob.name, text: '떡을 졸졸 따라와요. 여럿이 모이면 위험해요.' },
+      { t: 'row', icon: { k: 'enemy', id: 'lump' }, title: C.enemies.lump.name, text: `느리지만 단단해요. 생존 ${C.enemies.lump.startTime}초쯤부터 나와요.` },
+      { t: 'row', icon: { k: 'enemy', id: 'boss' }, title: C.enemies.boss.name, text: `생존 ${C.boss.firstTime}초에 등장하는 우두머리! 졸개를 부르고 돌진해요. 자세한 건 6쪽.` },
+      { t: 'gap', h: 6 },
+      { t: 'p', text: '곰팡이와 닿으면 체력이 줄어요. 맞은 뒤에는 잠깐 깜빡이며 무적이에요.', size: 16 },
+    ],
+  },
+  {
+    title: '3. 무기 4종',
+    blocks: [
+      { t: 'p', text: `처음엔 떡꼬치뿐! 레벨업 카드로 새 무기를 얻거나 무기 레벨(최대 ${W.maxLevel})을 올려요.`, size: 16 },
+      { t: 'row', icon: { k: 'weapon', id: 'skewer' }, title: W.skewer.name, text: '가장 가까운 곰팡이에게 알갱이를 쏴요. 멀리 있는 적에게 좋아요.' },
+      { t: 'row', icon: { k: 'weapon', id: 'dango' }, title: W.dango.name, text: '떡 주위를 도는 경단이 닿는 곰팡이를 때려요. 달라붙는 적에게 좋아요.' },
+      { t: 'row', icon: { k: 'weapon', id: 'sikhye' }, title: W.sikhye.name, text: '곰팡이 위에 웅덩이를 던져요. 안에 있으면 느려지고 조금씩 아파요.' },
+      { t: 'row', icon: { k: 'weapon', id: 'songpyeon' }, title: W.songpyeon.name, text: '날아갔다 돌아오며 길 위의 곰팡이를 모두 뚫어요. 줄지은 적에게 좋아요.' },
+    ],
+  },
+  {
+    title: '4. 강화 카드',
+    blocks: [
+      { t: 'p', text: `등급: 일반 ${rar[0].weight}% / 희귀 ${rar[1].weight}% / 영웅 ${rar[2].weight}%. 높을수록 효과가 커요.`, size: 16 },
+      { t: 'row', icon: { k: 'text', id: '장비' }, title: '떡피 · 고물 · 참기름 · 고명', text: '최대 체력 / 획득 범위 / 이동 속도 / 공격력(모든 무기)을 올려요.' },
+      { t: 'row', icon: { k: 'text', id: '능력' }, title: '재빠른 손 · 여러 갈래 · 꿰뚫는 알갱이 · 멀리 던지기', text: '공격 속도, 떡꼬치 발사체·관통, 사거리를 올려요.' },
+      { t: 'row', icon: { k: 'text', id: '간식' }, title: '말랑 간식', text: '체력을 회복해요. 체력이 가득하면 넘친 만큼 파란 보호막이 돼요.' },
+      { t: 'row', icon: { k: 'text', id: '무기' }, title: '무기 카드', text: `새 무기를 얻거나 무기 레벨을 올려요. 레벨 ${W.guaranteeUntilLevel}까지는 첫 장이 꼭 무기 카드예요.` },
+    ],
+  },
+  {
+    title: '5. 맵 위의 아이템 8종',
+    blocks: [
+      { t: 'p', text: `맵에 나타났다가 약 ${C.items.lifeTime}초 뒤 사라져요. 가까이 가서 먹으세요!`, size: 16 },
+      { t: 'row', icon: { k: 'item', id: 'bomb' }, title: I.bomb.name, text: '주변 곰팡이를 한 번에 처치(왕곰팡이는 일부만)', compact: true },
+      { t: 'row', icon: { k: 'item', id: 'ice' }, title: I.ice.name, text: `곰팡이가 ${I.ice.duration}초 동안 멈춰요`, compact: true },
+      { t: 'row', icon: { k: 'item', id: 'shield' }, title: I.shield.name, text: `${I.shield.duration}초 동안 피해를 받지 않아요`, compact: true },
+      { t: 'row', icon: { k: 'item', id: 'speed' }, title: I.speed.name, text: `${I.speed.duration}초 동안 이동이 빨라져요`, compact: true },
+      { t: 'row', icon: { k: 'item', id: 'heal' }, title: I.heal.name, text: `체력 ${I.heal.amount} 회복, 가득하면 보호막으로`, compact: true },
+      { t: 'row', icon: { k: 'item', id: 'rapid' }, title: I.rapid.name, text: `${I.rapid.duration}초 동안 공격이 빨라져요`, compact: true },
+      { t: 'row', icon: { k: 'item', id: 'multi' }, title: I.multi.name, text: `${I.multi.duration}초 동안 떡꼬치 발사체 +${I.multi.extraProjectiles}`, compact: true },
+      { t: 'row', icon: { k: 'item', id: 'slow' }, title: I.slow.name, text: `${I.slow.duration}초 동안 곰팡이가 느려져요`, compact: true },
+    ],
+  },
+  {
+    title: '6. 특수 스킬과 보스',
+    blocks: [
+      { t: 'p', text: `레벨 ${S.unlockLevels.join(' · ')}에 스킬 카드가 나와요. 버튼·단축키로 쓰고, 쿨타임이 있어요.`, size: 16 },
+      { t: 'row', icon: { k: 'skill', id: 'petals' }, title: S.petals.name, text: '꽃잎이 곰팡이를 밀어내며 때려요. 위기 탈출용!', compact: true },
+      { t: 'row', icon: { k: 'skill', id: 'timestop' }, title: S.timestop.name, text: '곰팡이가 얼어붙고 떡은 더 빨리 공격해요.', compact: true },
+      { t: 'row', icon: { k: 'skill', id: 'giant' }, title: S.giant.name, text: '커지고 무적! 부딪힌 곰팡이를 짓눌러요.', compact: true },
+      { t: 'gap', h: 4 },
+      { t: 'h', text: '왕곰팡이 상대하는 법' },
+      { t: 'p', text: '· 빨간 길이 깜빡이면 곧 돌진! 옆으로 피하세요.', size: 16 },
+      { t: 'p', text: '· 졸개가 소환되면 먼저 정리하고, 틈틈이 보스를 때려요.', size: 16 },
+      { t: 'p', text: '· 처치하면 큰 경험치와 회복 아이템을 줘요.', size: 16 },
+    ],
+  },
+  {
+    title: '7. 꿀팁',
+    blocks: [
+      { t: 'row', icon: { k: 'text', id: '1' }, title: '계속 움직이기', text: '멈춰 있으면 곰팡이에게 둘러싸여요. 넓은 곳으로 빙글빙글 돌며 피하세요.' },
+      { t: 'row', icon: { k: 'text', id: '2' }, title: '구슬은 놓치지 않기', text: '구슬이 많이 쌓일수록 레벨업이 빨라요. 안전할 때 모으세요.' },
+      { t: 'row', icon: { k: 'text', id: '3' }, title: '무기를 섞어 쓰기', text: '멀리(떡꼬치) + 가까이(경단) + 무리(식혜) 조합이 든든해요.' },
+      { t: 'row', icon: { k: 'text', id: '4' }, title: '스킬은 아끼지 말기', text: '쿨타임이 돌아오면 바로 쓰는 게 좋아요. 위기 전에 먼저!' },
+      { t: 'row', icon: { k: 'text', id: '5' }, title: '체력이 가득이면 간식도 OK', text: '넘친 회복은 보호막이 되어 한 번 더 지켜 줘요.' },
+    ],
+  },
+];
