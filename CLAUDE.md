@@ -41,7 +41,10 @@ python -m http.server 8000
 index.html              캔버스 + main.js 로드
 src/
   config.js             ★ 모든 수치(속도·체력·확률·시간·색)
-  main.js               게임 루프, 상태 전환(title/play/levelup/paused/clear/gear/gameover), 보스 대기열, 클리어 처리
+  main.js               진입점: 게임 루프(frame)와 뒤로 가기 처리, ?debug 도구
+  gameState.js          game 상태 객체, 캔버스·입력 준비, 시작 때 한 번 하는 일(환영 선물·설정 불러오기), 공용 도우미(say, hitRect …)
+  screens.js            시작·스테이지 고르기·꾸미기·환영·설정·도움말 화면의 업데이트(클릭 처리)
+  playFlow.js           플레이 업데이트, 보스 대기열·스테이지 클리어, 레벨업 카드, 일시정지·장비·클리어·게임오버 화면
   stage.js              스테이지 설정(레벨 상한·곰팡이 배율·경험치 배율). level.js·xp.js 가 읽어 감
   meta.js               별·포인트 계산, 영구 능력치(스탯5+장비5) + / − / 초기화, 스킨 봉인, 떡 상자·꾸미기, 떡에게 적용
   i18n.js, lang/        언어 준비: t('한국어 문장')으로 번역(한국어 문장이 열쇠), 번역표 en/ja/zh 는 비어 있음(채워지면 설정에 언어 칸이 생김)
@@ -75,7 +78,11 @@ src/
   collision.js          공간 격자(충돌 검사 최적화)
   pool.js               오브젝트 재사용(적·발사체)
   storage.js            localStorage: 진행 상황(별·장비 레벨, 이중 저장), 백업 코드 내보내기/불러오기, 설정, 마지막 스킨, 최고 기록
-  render.js             모든 화면 그리기, HUD, 버튼 위치(TITLE/HUD/PAUSE/GAMEOVER_LAYOUT)
+  render.js             타이틀 화면 + 한 프레임 그리기 순서(drawGame). 아래 파일들을 묶어서 다시 내보냄
+  renderWorld.js        맵 위 그림: 바닥, 떡, 곰팡이, 구슬, 아이템, 효과, 보스 경고·위험 구역
+  renderHud.js          HUD, 레벨업 카드, 안내 글자, 스킬 버튼, 조이스틱
+  layouts.js            버튼 위치(TITLE/HUD/PAUSE/GAMEOVER/LEVELUP/SKILL_LAYOUT)
+  drawUtil.js           화면 그리기 공용 도구(글자, 막대, 덮개, 버튼)
   enemyArt.js           곰팡이 그림(종류별로 미리 그려 둔 스프라이트를 복사해서 빠름)
   skins/
     index.js            스킨 목록(여기에 등록)
@@ -291,7 +298,7 @@ src/
 ## 출시 파일과 테스트
 
 - `privacy.html`(개인정보 처리방침, [날짜]·[개발자 이름]·[연락 이메일] 채우기), `release/`(앱 인증 `assetlinks.json` 틀과 순서, `ansh925-hub.github.io` 저장소는 **허락받고** 만들기), `docs/`(스토어 등록 초안·플레이 출시 순서).
-- 테스트: `node --import ./tests/stub.mjs tests/run.mjs` (상자 규칙·겹침 방지·천장·선물·백업 코드·계열).
+- 테스트: `node --import ./tests/stub.mjs tests/run.mjs` — `tests/cases/`에 주제별 파일(boxes 상자·선물, meta 별·포인트·저장 이전, cosmetics 꾸미기 능력치, stage 스테이지·카드·설정 점검, synergy 계열). 새 테스트는 cases 에 파일을 추가하고 run.mjs 목록에 이름을 적는다. 화면과 전투는 자동 테스트가 없으니 브라우저(`?debug`)로 확인한다.
 
 ## 화면과 좌표(중요)
 

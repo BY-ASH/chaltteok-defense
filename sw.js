@@ -1,6 +1,6 @@
 // 자동으로 만든 파일(tools/make_sw.py): 오프라인 실행용 서비스 워커.
 // 인터넷이 되면 항상 최신 파일을 받아 오고, 안 될 때는 저장해 둔 파일로 열어요.
-const CACHE = 'chaltteok-d68bf1ad05';
+const CACHE = 'chaltteok-90e900e8a5';
 const FILES = [
   './',
   './index.html',
@@ -12,9 +12,11 @@ const FILES = [
   './src/config.js',
   './src/cosmetics.js',
   './src/decor.js',
+  './src/drawUtil.js',
   './src/effects.js',
   './src/enemies.js',
   './src/enemyArt.js',
+  './src/gameState.js',
   './src/gearUi.js',
   './src/gearWear.js',
   './src/guideData.js',
@@ -27,12 +29,17 @@ const FILES = [
   './src/lang/en.js',
   './src/lang/ja.js',
   './src/lang/zh.js',
+  './src/layouts.js',
   './src/level.js',
   './src/main.js',
   './src/meta.js',
+  './src/playFlow.js',
   './src/player.js',
   './src/pool.js',
   './src/render.js',
+  './src/renderHud.js',
+  './src/renderWorld.js',
+  './src/screens.js',
   './src/settingsUi.js',
   './src/skills/firework.js',
   './src/skills/frost.js',
