@@ -26,9 +26,9 @@ export default {
   swingAt(game, w, ang) {
     const p = game.player;
     const i = w.level - 1;
-    const R = C.reach[i] * p.rangeMul;
+    const R = C.reach[i] * p.rangeMul * p.meleeRange;
     const half = C.arc[i];
-    const dmg = C.damage[i] * p.damageMul;
+    const dmg = C.damage[i] * p.damageMul * p.meleeMul;
     game.grid.query(p.x, p.y, R + MAX_ENEMY_RADIUS, nearby);
     for (let m = 0; m < nearby.length; m++) {
       const e = nearby[m];

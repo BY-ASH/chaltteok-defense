@@ -29,8 +29,8 @@ export default {
     if (s.next < C.hits && elapsed >= s.next * GAP) {
       s.next++;
       s.waves.push({ t: 0 });
-      const R = C.radius * p.rangeMul;
-      const dmg = C.damage * p.damageMul;
+      const R = C.radius * p.rangeMul * p.meleeRange;
+      const dmg = C.damage * p.damageMul * p.meleeMul;
       game.grid.query(p.x, p.y, R + MAX_ENEMY_RADIUS, nearby);
       for (let i = 0; i < nearby.length; i++) {
         const e = nearby[i];
@@ -53,7 +53,7 @@ export default {
   // 떡 위에 그려요: 퍼져 나가는 충격파 + 떡메
   drawOver(ctx, game, s) {
     const p = game.player;
-    const R = C.radius * p.rangeMul;
+    const R = C.radius * p.rangeMul * p.meleeRange;
     for (const w of s.waves) {
       const k = Math.min(1, w.t / WAVE);
       if (k >= 1) continue;

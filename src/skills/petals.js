@@ -28,12 +28,12 @@ export default {
     s.tick -= dt;
     const doTick = s.tick <= 0;
     if (doTick) s.tick += C.tick;
-    const R = C.radius * p.rangeMul;
+    const R = C.radius * p.rangeMul * p.meleeRange;
     if (Math.random() < dt * 20) { // 꽃잎이 흩날려요
       const a = Math.random() * Math.PI * 2;
       addSpark(game, p.x + Math.cos(a) * R * 0.8, p.y + Math.sin(a) * R * 0.8, '#ffc4d6', 1, 90, 3.5, 0.6);
     }
-    const dmg = C.damage * p.damageMul;
+    const dmg = C.damage * p.damageMul * p.meleeMul;
     game.grid.query(p.x, p.y, R + MAX_ENEMY_RADIUS, nearby);
     for (let i = 0; i < nearby.length; i++) {
       const e = nearby[i];
@@ -53,7 +53,7 @@ export default {
   // 떡 위에 그려요: 빙글빙글 도는 꽃잎
   drawOver(ctx, game, s) {
     const p = game.player;
-    const R = C.radius * p.rangeMul;
+    const R = C.radius * p.rangeMul * p.meleeRange;
     const fadeIn = Math.min(1, (C.duration - s.active) * 6);
     const fadeOut = Math.min(1, s.active / 0.6);
     const a = fadeIn * fadeOut;

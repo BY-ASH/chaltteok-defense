@@ -14,6 +14,7 @@ import { stageMaxLevel } from './stage.js';
 import { themeOf, themeIndex, buildTile } from './themes.js';
 import { drawProps, drawAmbient, drawTitleScene } from './decor.js';
 import { drawCardIcon, cardColor } from './icons.js';
+import { classOfCard, CLASS_IDS } from './synergy.js';
 import { totalGearLevels, skinOpen, starsOf, totalStars, pointsLeft, dailyReady } from './meta.js';
 import { drawGearWear } from './gearWear.js';
 import { drawStars, drawLock, button as uiButton } from './uiKit.js';
@@ -790,6 +791,24 @@ function drawHud(ctx, game) {
   text(ctx, `/ ${stageMaxLevel(game.stage)}`, 92, 92, 13, TEXT_SOFT, 'left');
   roundBar(ctx, 138, 84, W - 158, 12, game.level >= stageMaxLevel(game.stage) ? 1 : game.xp / game.xpNeed, 'rgba(255,255,255,0.8)', '#a8d8f0');
 
+  // 계열 칩 3개: 근접 / 원거리 / 탱커(모은 개수와 열린 단계)
+  const SY = CONFIG.synergy;
+  CLASS_IDS.forEach((cls, i) => {
+    const info = SY.classes[cls];
+    const n = p.synCounts ? p.synCounts[cls] : 0;
+    const lv = p.synLv ? p.synLv[cls] : 0;
+    const next = SY.thresholds[Math.min(lv, SY.thresholds.length - 1)];
+    const label = lv >= SY.thresholds.length ? `${info.name} ★★` : `${info.name}${lv ? ' ★' : ''} ${n}/${next}`;
+    const x = 20 + i * 100;
+    ctx.globalAlpha = lv > 0 ? 0.95 : 0.55;
+    ctx.fillStyle = info.color;
+    ctx.beginPath();
+    ctx.roundRect(x, 105, 92, 22, 11);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    text(ctx, label, x + 46, 116, 13, '#ffffff');
+  });
+
   // 3줄: 지속 중인 버프(아이콘 + 남은 초)
   let n = 0;
   for (let i = 0; i < BUFF_KEYS.length; i++) {
@@ -1143,6 +1162,15 @@ function drawLevelUp(ctx, game) {
     text(ctx, `${rar.name} · ${info.kind}`, b.x + b.w - 22, b.y + 36, 15, rar.color, 'right');
     fitText(ctx, info.text, b.x + 128, b.y + 90, 19, TEXT, b.w - 156);
     fitText(ctx, info.sub, b.x + 128, b.y + 126, 14, TEXT_SOFT, b.w - 156, 'left', 'normal');
+    const cls = classOfCard(card.id); // 계열 칩(근접·원거리·탱커)
+    if (cls) {
+      const ci = CONFIG.synergy.classes[cls];
+      ctx.fillStyle = ci.color;
+      ctx.beginPath();
+      ctx.roundRect(b.x + b.w - 176, b.y + 14, 58, 22, 11);
+      ctx.fill();
+      text(ctx, ci.name, b.x + b.w - 147, b.y + 25, 13, '#ffffff');
+    }
     if (keys) text(ctx, `[${i + 1}]`, b.x + b.w - 24, b.y + b.h - 26, 18, TEXT_SOFT, 'right');
     ctx.globalAlpha = 1;
   });

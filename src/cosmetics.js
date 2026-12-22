@@ -89,6 +89,162 @@ export function drawCosmetic(ctx, id, x, y, r, s = {}) {
       ctx.stroke();
       break;
     }
+    case 'cherry': { // 체리 핀: 줄기로 이어진 체리 두 알
+      ctx.strokeStyle = '#6fae5a';
+      ctx.lineWidth = Math.max(1.5, r * 0.06);
+      ctx.beginPath();
+      ctx.moveTo(sx - r * 0.1, sy + r * 0.12);
+      ctx.quadraticCurveTo(sx, sy - r * 0.28, sx + r * 0.12, sy - r * 0.18);
+      ctx.moveTo(sx + r * 0.14, sy + r * 0.12);
+      ctx.quadraticCurveTo(sx + r * 0.12, sy - r * 0.2, sx + r * 0.12, sy - r * 0.18);
+      ctx.stroke();
+      ell(ctx, sx - r * 0.12, sy + r * 0.18, r * 0.13, r * 0.13, '#e8405a');
+      ell(ctx, sx + r * 0.16, sy + r * 0.18, r * 0.13, r * 0.13, '#e8405a');
+      ell(ctx, sx - r * 0.16, sy + r * 0.13, r * 0.04, r * 0.03, '#ffffff');
+      ell(ctx, sx + r * 0.2, sy - r * 0.2, r * 0.1, r * 0.05, '#8bc97a', 0.5);
+      break;
+    }
+    case 'clover':
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2 + Math.PI / 4;
+        ell(ctx, sx + Math.cos(a) * r * 0.1, sy + Math.sin(a) * r * 0.1, r * 0.11, r * 0.11, '#6fc47a');
+      }
+      ell(ctx, sx, sy, r * 0.04, r * 0.04, '#e9f7e6');
+      break;
+    case 'bandaid': {
+      ctx.save();
+      ctx.translate(x + r * 0.42 + look, cy + r * 0.1);
+      ctx.rotate(-0.55);
+      ctx.fillStyle = '#f2cfa5';
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.2, -r * 0.075, r * 0.4, r * 0.15, r * 0.075);
+      ctx.fill();
+      ctx.fillStyle = '#e3b484';
+      ctx.fillRect(-r * 0.06, -r * 0.075, r * 0.12, r * 0.15);
+      ctx.restore();
+      break;
+    }
+    case 'bearear':
+      for (const side of [-1, 1]) {
+        ell(ctx, hx + side * rx * 0.62, top + ry * 0.18, r * 0.27, r * 0.27, '#c99a73');
+        ell(ctx, hx + side * rx * 0.62, top + ry * 0.2, r * 0.15, r * 0.15, '#f5d3b8');
+      }
+      break;
+    case 'sunflower':
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI * 2) / 12;
+        ell(ctx, sx + Math.cos(a) * r * 0.2, sy + Math.sin(a) * r * 0.2, r * 0.11, r * 0.06, '#ffd24a', a);
+      }
+      ell(ctx, sx, sy, r * 0.12, r * 0.12, '#9a6a3a');
+      ell(ctx, sx - r * 0.03, sy - r * 0.03, r * 0.04, r * 0.04, '#c99a5a');
+      break;
+    case 'towel': { // 방앗간 수건: 이마를 두른 하얀 수건 + 파란 줄 + 옆에서 묶은 매듭
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = r * 0.3;
+      ctx.beginPath();
+      ctx.ellipse(hx, top + ry * 0.5, rx * 0.88, ry * 0.36, 0, Math.PI * 1.06, Math.PI * 1.94);
+      ctx.stroke();
+      ctx.strokeStyle = '#7fb5e8';
+      ctx.lineWidth = r * 0.06;
+      for (const d of [-0.07, 0.07]) {
+        ctx.beginPath();
+        ctx.ellipse(hx, top + ry * 0.5 + d * r, rx * 0.88, ry * 0.36, 0, Math.PI * 1.06, Math.PI * 1.94);
+        ctx.stroke();
+      }
+      ell(ctx, hx + rx * 0.78, top + ry * 0.6, r * 0.13, r * 0.1, '#ffffff', 0.4);
+      ell(ctx, hx + rx * 0.92, top + ry * 0.78, r * 0.1, r * 0.17, '#ffffff', 0.2);
+      break;
+    }
+    case 'cape': // 별빛 망토: 몸 양옆으로 흘러내리는 보라 망토 + 별
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = '#8f7bd6';
+        ctx.beginPath();
+        ctx.moveTo(x + side * rx * 0.75, cy - ry * 0.35);
+        ctx.quadraticCurveTo(x + side * rx * 1.45, cy + ry * 0.2, x + side * rx * 1.2, y + r * 0.85);
+        ctx.lineTo(x + side * rx * 0.7, y + r * 0.7);
+        ctx.closePath();
+        ctx.fill();
+        star(ctx, x + side * rx * 1.08, cy + ry * 0.3, r * 0.09, '#fff3b0');
+      }
+      break;
+    case 'wizardhat': {
+      const bx = hx;
+      const by = top + ry * 0.2;
+      ctx.fillStyle = '#6f5bc0';
+      ctx.beginPath();
+      ctx.moveTo(bx - r * 0.5, by);
+      ctx.quadraticCurveTo(bx - r * 0.1, by - r * 0.55, bx + r * 0.22, by - r * 1.1);
+      ctx.quadraticCurveTo(bx + r * 0.28, by - r * 0.5, bx + r * 0.5, by);
+      ctx.closePath();
+      ctx.fill();
+      ell(ctx, bx, by, r * 0.72, r * 0.16, '#5a48a8');
+      star(ctx, bx - r * 0.05, by - r * 0.4, r * 0.1, '#ffe08a');
+      star(ctx, bx + r * 0.2, by - r * 0.75, r * 0.07, '#ffffff');
+      break;
+    }
+    case 'moonbunny': { // 달토끼 귀: 은빛 긴 귀 + 이마의 금빛 초승달
+      for (const side of [-1, 1]) {
+        ell(ctx, hx + side * rx * 0.4, top - r * 0.38, r * 0.2, r * 0.6, '#f4f1ff', side * 0.15);
+        ell(ctx, hx + side * rx * 0.4, top - r * 0.36, r * 0.1, r * 0.42, '#d9ccff', side * 0.15);
+      }
+      ctx.fillStyle = '#ffd24a';
+      ctx.beginPath();
+      ctx.arc(hx, top + ry * 0.38, r * 0.17, 0.5 * Math.PI, 1.5 * Math.PI);
+      ctx.arc(hx + r * 0.07, top + ry * 0.38, r * 0.13, 1.5 * Math.PI, 0.5 * Math.PI, true);
+      ctx.fill();
+      break;
+    }
+    case 'phoenix': { // 불꽃 깃털관: 타오르는 깃털 다섯 장
+      const cols = ['#ff7a4a', '#ffb04a', '#ffe06a', '#ffb04a', '#ff7a4a'];
+      cols.forEach((c, i) => {
+        const a = -Math.PI / 2 + (i - 2) * 0.42;
+        ctx.save();
+        ctx.translate(hx, top + ry * 0.25);
+        ctx.rotate(a + Math.PI / 2);
+        ell(ctx, 0, -r * 0.55, r * 0.14, r * (i === 2 ? 0.7 : 0.55), c);
+        ell(ctx, 0, -r * 0.5, r * 0.06, r * (i === 2 ? 0.45 : 0.35), '#fff3b0');
+        ctx.restore();
+      });
+      break;
+    }
+    case 'galaxy': { // 은하수 왕관: 남색 왕관 + 별과 행성
+      const cyy = top + ry * 0.2;
+      ctx.fillStyle = 'rgba(160,140,255,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(hx, cyy - r * 0.3, r * 0.7, r * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#3b3a8f';
+      ctx.beginPath();
+      ctx.moveTo(hx - r * 0.5, cyy);
+      ctx.lineTo(hx - r * 0.54, cyy - r * 0.55);
+      ctx.lineTo(hx - r * 0.26, cyy - r * 0.25);
+      ctx.lineTo(hx, cyy - r * 0.7);
+      ctx.lineTo(hx + r * 0.26, cyy - r * 0.25);
+      ctx.lineTo(hx + r * 0.54, cyy - r * 0.55);
+      ctx.lineTo(hx + r * 0.5, cyy);
+      ctx.closePath();
+      ctx.fill();
+      star(ctx, hx - r * 0.2, cyy - r * 0.18, r * 0.07, '#ffffff');
+      star(ctx, hx + r * 0.22, cyy - r * 0.16, r * 0.06, '#ffe08a');
+      ell(ctx, hx, cyy - r * 0.78, r * 0.09, r * 0.09, '#ff9fd0');
+      break;
+    }
+    case 'goldsiru': { // 황금 시루관: 김이 나는 금빛 시루 뚜껑
+      const by = top + ry * 0.22;
+      ctx.fillStyle = '#f6c85f';
+      ctx.beginPath();
+      ctx.roundRect(hx - r * 0.5, by - r * 0.5, r * 1.0, r * 0.52, r * 0.12);
+      ctx.fill();
+      ell(ctx, hx, by, r * 0.62, r * 0.14, '#e3a93a');
+      ell(ctx, hx, by - r * 0.52, r * 0.1, r * 0.1, '#ffe9a8');
+      ctx.fillStyle = '#ffe9a8';
+      ctx.fillRect(hx - r * 0.46, by - r * 0.3, r * 0.92, r * 0.06);
+      ctx.globalAlpha = 0.6;
+      ell(ctx, hx - r * 0.25, by - r * 0.75, r * 0.1, r * 0.1, '#ffffff');
+      ell(ctx, hx + r * 0.2, by - r * 0.9, r * 0.12, r * 0.12, '#ffffff');
+      ctx.globalAlpha = 1;
+      break;
+    }
     case 'cloud':
       for (const [dx, dy, rr] of [[-0.4, 0, 0.3], [0, -0.12, 0.38], [0.4, 0, 0.3], [0, 0.1, 0.3]]) ell(ctx, hx + dx * r, top + ry * 0.05 + dy * r, rr * r, rr * r * 0.85, '#eaf5ff');
       break;

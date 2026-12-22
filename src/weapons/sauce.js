@@ -53,7 +53,7 @@ export default {
       g.t += dt;
       if (g.t < C.flight) continue;
       g.alive = false;
-      const R = C.radius[i] * p.rangeMul;
+      const R = C.radius[i] * p.rangeMul * p.areaMul;
       const dmg = C.damage[i] * p.damageMul;
       const burn = C.burnDps[i] * p.damageMul * 0.5; // 0.5초마다 들어가는 피해
       game.grid.query(g.tx, g.ty, R + MAX_ENEMY_RADIUS, nearby);

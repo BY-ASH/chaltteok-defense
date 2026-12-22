@@ -50,8 +50,8 @@ export default {
       const r = s.rockets[i];
       r.t += dt;
       if (r.t < C.flight) continue;
-      blast(game, r.tx, r.ty, C.radius * p.rangeMul, C.damage * p.damageMul);
-      addRing(game, r.tx, r.ty, C.radius * p.rangeMul, r.c);
+      blast(game, r.tx, r.ty, C.radius * p.rangeMul * p.areaMul, C.damage * p.damageMul);
+      addRing(game, r.tx, r.ty, C.radius * p.rangeMul * p.areaMul, r.c);
       addSpark(game, r.tx, r.ty, r.c, 16, 300, 4.5, 0.7);
       addSpark(game, r.tx, r.ty, '#ffffff', 6, 180, 3);
       addFlash(game, '#fff0d0', 0.08, 0.12);

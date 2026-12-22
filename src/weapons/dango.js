@@ -30,8 +30,8 @@ export default {
     const scale = cooldownScale(p);
     w.angle += C.spin * (1 + (scale - 1) * 0.5) * dt; // 공격 속도가 빨라지면 조금 더 빨리 돌아요
     w.n = C.orbs[i];
-    const R = C.radius * p.rangeMul;
-    const dmg = C.damage[i] * p.damageMul;
+    const R = C.radius * p.rangeMul * p.meleeRange;
+    const dmg = C.damage[i] * p.damageMul * p.meleeMul;
     const cd = C.hitCooldown / scale;
     for (let k = 0; k < w.n; k++) {
       const a = w.angle + (k * Math.PI * 2) / w.n;

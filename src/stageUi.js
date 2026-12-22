@@ -3,7 +3,9 @@ import { CONFIG } from './config.js';
 import { themeOf } from './themes.js';
 import { drawPlainFloor } from './render.js';
 import { stageMaxLevel } from './stage.js';
-import { starsOf, isStageOpen, totalStars } from './meta.js';
+import {
+  starsOf, isStageOpen, totalStars, boxForStage,
+} from './meta.js';
 import { W, text, button, veil, drawStars, drawLock } from './uiKit.js';
 
 const PAGES = CONFIG.stage.count / CONFIG.stage.blockSize;
@@ -75,6 +77,22 @@ export function drawStageSelect(ctx, game) {
       ctx.beginPath();
       ctx.roundRect(c.x, c.y, c.w, c.h, 24);
       ctx.stroke();
+    }
+    const gift = boxForStage(n); // 처음 클리어하면 받는 상자(떡 상자: 3·6·9번째, 황금 상자: 10의 배수)
+    if (gift) {
+      const got = stars > 0;
+      ctx.globalAlpha = got ? 0.35 : 1;
+      const gx = c.x + c.w - 20;
+      const gy = c.y + 21;
+      ctx.fillStyle = gift === 'gold' ? '#f6c85f' : '#ffb4a2';
+      ctx.beginPath();
+      ctx.roundRect(gx - 9, gy - 5, 18, 14, 3);
+      ctx.fill();
+      ctx.fillStyle = gift === 'gold' ? '#e3a93a' : '#f59a86';
+      ctx.fillRect(gx - 10, gy - 8, 20, 5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(gx - 1.5, gy - 8, 3, 17);
+      ctx.globalAlpha = 1;
     }
     if (open) {
       text(ctx, `${n}`, c.x + c.w / 2, c.y + 66, 34, '#6b4f45');

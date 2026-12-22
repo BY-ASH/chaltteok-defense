@@ -402,6 +402,8 @@ export const CONFIG = {
     levelStep: 10, // 묶음마다 레벨 상한이 이만큼 올라요(1~10 → Lv10, 11~20 → Lv20, … 41~50 → Lv50)
     // 묶음마다 필요 경험치 배율(걸리는 시간 조절). 1~10, 11~20, … 41~50 순서
     xpMul: [1.5, 0.65, 1.0, 0.75, 0.6],
+    // 상자 받는 스테이지(처음 클리어할 때만): 묶음(10스테이지)의 3·6·9번째는 떡 상자, 10의 배수는 황금 상자
+    boxStages: [3, 6, 9],
     timeLimit: 600, // 10분(초)
     miniBossEvery: 10, // 이 레벨마다 작은 왕곰팡이
     // 스테이지가 올라갈 때마다 곰팡이가 강해지는 정도(스테이지 1은 ×1)
@@ -706,6 +708,11 @@ export const CONFIG = {
       shieldregen: { kind: '생존', name: '말랑 방패', text: '보호막이 5초에 최대 체력 {v}%씩 차올라요', values: [2, 3, 5], maxLevel: 5 },
       bossbane: { kind: '능력', name: '곰팡이 사냥꾼', text: '보스·큰 곰팡이에게 피해 +{v}%', values: [10, 18, 30], maxLevel: 8 },
       itemrate: { kind: '간식', name: '간식 상자', text: '아이템이 {v}% 더 자주 나와요', values: [8, 14, 24], maxLevel: 6 },
+      // --- 계열 전용(근접·원거리·탱커) ---
+      meleesize: { kind: '능력', name: '넓은 휘두르기', text: '근접 무기·스킬 범위 +{v}%', values: [8, 14, 24], maxLevel: 6 },
+      blast: { kind: '능력', name: '큰 폭발', text: '폭발·웅덩이 범위 +{v}%', values: [8, 14, 24], maxLevel: 6 },
+      thorns: { kind: '생존', name: '가시 갑옷', text: '맞으면 주변 적에게 피해 {v}', values: [6, 10, 16], maxLevel: 6 },
+      levelbarrier: { kind: '생존', name: '레벨업 방패', text: '레벨업할 때 보호막 최대 체력의 {v}%', values: [4, 7, 12], maxLevel: 5 },
       // --- 성장 ---
       gain: { kind: '성장', name: '떡고물 주머니', text: '얻는 경험치 +{v}%', values: [8, 14, 24], maxLevel: 10 },
       // --- 간식(반복해서 고를 수 있음) ---
@@ -754,23 +761,76 @@ export const CONFIG = {
   //  pity: 이 횟수 안에 희귀 이상이 한 번은 꼭 나와요(천장). 황금 상자는 희귀 이상이 확정이에요.
   //  pos: 꾸미기가 붙는 곳(top 머리 위 / side 머리 옆 / eyes 눈 / back 등 뒤)
   cosmetics: {
-    pity: 10,
-    weights: { common: 70, rare: 25, epic: 5 },
-    goldWeights: { rare: 80, epic: 20 },
+    pity: 10, // 떡 상자를 이 횟수 안에 열면 희귀 이상이 한 번은 나와요
+    goldPity: 3, // 황금 상자를 이 횟수 안에 열면 전설이 한 번은 나와요
+    weights: { common: 70, rare: 25, epic: 5 }, // 떡 상자
+    goldWeights: { rare: 50, epic: 35, legend: 15 }, // 황금 상자(전설은 여기서만)
+    // stat: 입고 있을 때 붙는 능력치(영웅·전설만). xp 경험치% · armor 받는 피해 감소% · speed 이동 속도% · dmg 공격력% ·
+    //   skillcd 스킬 쿨타임% · pickup 획득 범위 · crit 치명타% · levelHeal 레벨업 회복 · hpPct 최대 체력% · regen 초당 회복
     items: [
       { id: 'ribbon', name: '분홍 리본', rarity: 'common', pos: 'side' },
       { id: 'flower', name: '꽃핀', rarity: 'common', pos: 'side' },
       { id: 'starpin', name: '별 머리핀', rarity: 'common', pos: 'side' },
       { id: 'heartpin', name: '하트 핀', rarity: 'common', pos: 'side' },
       { id: 'glasses', name: '동글 안경', rarity: 'common', pos: 'eyes' },
+      { id: 'cherry', name: '체리 핀', rarity: 'common', pos: 'side' },
+      { id: 'clover', name: '네잎클로버 핀', rarity: 'common', pos: 'side' },
+      { id: 'bandaid', name: '코 반창고', rarity: 'common', pos: 'face' },
       { id: 'cloud', name: '구름 모자', rarity: 'rare', pos: 'top' },
       { id: 'catear', name: '고양이 귀', rarity: 'rare', pos: 'top' },
       { id: 'bunny', name: '토끼 귀', rarity: 'rare', pos: 'top' },
       { id: 'flowercrown', name: '꽃관', rarity: 'rare', pos: 'top' },
-      { id: 'crown', name: '금빛 왕관', rarity: 'epic', pos: 'top' },
-      { id: 'halo', name: '무지개 후광', rarity: 'epic', pos: 'top' },
-      { id: 'wings', name: '별빛 날개', rarity: 'epic', pos: 'back' },
+      { id: 'bearear', name: '곰돌이 귀', rarity: 'rare', pos: 'top' },
+      { id: 'sunflower', name: '해바라기 꽃', rarity: 'rare', pos: 'side' },
+      { id: 'towel', name: '방앗간 수건', rarity: 'rare', pos: 'top' },
+      { id: 'crown', name: '금빛 왕관', rarity: 'epic', pos: 'top', stat: { xp: 8 } },
+      { id: 'halo', name: '무지개 후광', rarity: 'epic', pos: 'top', stat: { armor: 5 } },
+      { id: 'wings', name: '별빛 날개', rarity: 'epic', pos: 'back', stat: { speed: 6 } },
+      { id: 'cape', name: '별빛 망토', rarity: 'epic', pos: 'back', stat: { dmg: 7 } },
+      { id: 'wizardhat', name: '마법사 모자', rarity: 'epic', pos: 'top', stat: { skillcd: 8 } },
+      { id: 'moonbunny', name: '달토끼 귀', rarity: 'legend', pos: 'top', stat: { speed: 8, pickup: 25 } },
+      { id: 'phoenix', name: '불꽃 깃털관', rarity: 'legend', pos: 'top', stat: { dmg: 10, crit: 4 } },
+      { id: 'galaxy', name: '은하수 왕관', rarity: 'legend', pos: 'top', stat: { xp: 12, levelHeal: 10 } },
+      { id: 'goldsiru', name: '황금 시루관', rarity: 'legend', pos: 'top', stat: { hpPct: 12, regen: 0.5 } },
     ],
+  },
+
+  // ---------------- 선물(환영 선물 + 처음 달성할 때 받는 기념 선물) ----------------
+  //  cond: stage(스테이지 클리어) · star3(별 3개 처음 달성) · stars(모은 별 수) · cos(모은 꾸미기 수) · gearmax(장비 한 칸 만렙) · allclear(전부 클리어)
+  gifts: {
+    welcome: { normal: 2, gold: 1 },
+    milestones: [
+      { id: 'clear1', text: '1스테이지 첫 클리어', cond: 'stage', n: 1, normal: 1, gold: 0 },
+      { id: 'star3', text: '처음으로 별 3개 달성', cond: 'star3', n: 1, normal: 1, gold: 0 },
+      { id: 'clear5', text: '5스테이지 클리어', cond: 'stage', n: 5, normal: 1, gold: 0 },
+      { id: 'stars30', text: '별 30개 모으기', cond: 'stars', n: 30, normal: 0, gold: 1 },
+      { id: 'cos10', text: '꾸미기 10종 모으기', cond: 'cos', n: 10, normal: 0, gold: 1 },
+      { id: 'gearmax', text: '장비 한 칸 만렙', cond: 'gearmax', n: 1, normal: 0, gold: 1 },
+      { id: 'allclear', text: '50스테이지 올클리어', cond: 'allclear', n: 50, normal: 0, gold: 2 },
+    ],
+  },
+
+  // ---------------- 계열 시너지(근접 / 원거리 / 탱커) ----------------
+  //  무기·스킬·강화 카드에 계열이 붙어 있어요. 한 계열을 thresholds 개수만큼 모으면 1단계, 2단계 보너스가 열려요.
+  //  (같은 항목을 여러 번 올려도 1개로 셉니다. 어느 계열도 아닌 공통 항목은 세지 않아요)
+  synergy: {
+    thresholds: [3, 6],
+    classes: {
+      melee: { name: '근접', color: '#ff8a7a', b1: '근접 무기·스킬 공격력 +20%', b2: '피해를 받으면 주변 적을 밀쳐내요' },
+      ranged: { name: '원거리', color: '#5fa8e0', b1: '사거리 +20%', b2: '발사체 +1 · 관통 +1 · 공격 속도 +10%' },
+      tank: { name: '탱커', color: '#6fcf9a', b1: '최대 체력 +30%', b2: '보호막이 저절로 차올라요' },
+    },
+    weapons: { skewer: 'ranged', dango: 'melee', sikhye: 'ranged', songpyeon: 'ranged', sauce: 'ranged', garae: 'melee' },
+    skills: {
+      petals: 'melee', mallet: 'melee', firework: 'ranged', lightning: 'ranged', meteor: 'ranged', vortex: 'ranged',
+      giant: 'tank', nectar: 'tank', frost: 'tank', // timestop 은 공통
+    },
+    cards: {
+      kkae: 'melee', critdmg: 'melee', bossbane: 'melee', chamgireum: 'melee', meleesize: 'melee',
+      atkspd: 'ranged', shots: 'ranged', pierce: 'ranged', range: 'ranged', blast: 'ranged',
+      ttokpi: 'tank', ssuk: 'tank', regen: 'tank', dodge: 'tank', killheal: 'tank', shieldregen: 'tank', heal: 'tank', thorns: 'tank', levelbarrier: 'tank',
+    }, // gomul·gomyeong·gain·skillcd·itemrate 는 공통
+    biasPerItem: 0.25, // 이미 모은 계열의 카드가 나올 가중치(개수마다 +25%, 최대 +100%)
   },
 
   // ---------------- 소리(직접 합성한 음악·효과음: 저작권 걱정 없음) ----------------

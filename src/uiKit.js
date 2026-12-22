@@ -9,8 +9,14 @@ export const FONT = '"Jua", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans K
 export const TEXT = '#6b4f45';
 export const TEXT_SOFT = '#a4857a';
 
+// 보기 설정(설정 화면): 글씨 크게 · 번쩍임 줄이기
+export const uiPrefs = { big: false, calm: false };
+export function scaled(size) {
+  return uiPrefs.big && size < 26 ? Math.round(size * 1.14) : size;
+}
+
 export function text(ctx, str, x, y, size, color = TEXT, align = 'center', weight = 'bold') {
-  ctx.font = `${size}px ${FONT}`;
+  ctx.font = `${scaled(size)}px ${FONT}`;
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;

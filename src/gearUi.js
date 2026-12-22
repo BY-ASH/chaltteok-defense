@@ -36,10 +36,11 @@ export const GEAR_LAYOUT = {
 };
 
 export const CLEAR_LAYOUT = {
-  next: { x: W / 2 - 160, y: 566, w: 320, h: 70 },
-  retry: { x: W / 2 - 160, y: 646, w: 320, h: 58 },
-  gear: { x: W / 2 - 160, y: 714, w: 320, h: 58 },
-  title: { x: W / 2 - 120, y: 782, w: 240, h: 54 },
+  openBox: { x: W / 2 - 160, y: 546, w: 320, h: 50 },
+  next: { x: W / 2 - 160, y: 606, w: 320, h: 66 },
+  retry: { x: W / 2 - 160, y: 680, w: 320, h: 54 },
+  gear: { x: W / 2 - 160, y: 742, w: 320, h: 54 },
+  title: { x: W / 2 - 120, y: 804, w: 240, h: 50 },
 };
 
 // 장비 그림(모자·저고리·바지·꽃신·떡메): 둥근 도형만으로
@@ -204,6 +205,21 @@ export function drawGear(ctx, game) {
   button(ctx, GEAR_LAYOUT.back, game.gearFrom === 'clear' ? '돌아가기' : '타이틀로', '#cbb3a8');
 }
 
+// 작은 선물 상자 그림(클리어 화면용)
+function drawBoxIcon(ctx, x, y, s, gold) {
+  if (s <= 0.5) return;
+  ctx.fillStyle = gold ? '#f6c85f' : '#ffb4a2';
+  ctx.beginPath();
+  ctx.roundRect(x - s, y - s * 0.5, s * 2, s * 1.4, s * 0.2);
+  ctx.fill();
+  ctx.fillStyle = gold ? '#e3a93a' : '#f59a86';
+  ctx.beginPath();
+  ctx.roundRect(x - s * 1.08, y - s * 0.85, s * 2.16, s * 0.45, s * 0.14);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x - s * 0.13, y - s * 0.85, s * 0.26, s * 1.75);
+}
+
 // ---------------- 스테이지 클리어 화면 ----------------
 const CONFETTI = ['#ffb4a2', '#ffe08a', '#b5ead7', '#c3a6ec', '#a8dcf0', '#ffc4d6'];
 
@@ -264,18 +280,21 @@ export function drawClear(ctx, game) {
     text(ctx, info.oldStars >= 3 ? '이미 별 3개를 모았어요!' : `이전 기록(★${info.oldStars})보다 별이 늘면 포인트를 더 받아요`, W / 2, 444, 15, TEXT_SOFT, 'center', 'normal');
   }
   let ny = 490;
-  if (info.boxes) {
-    text(ctx, `떡 상자 +${info.boxes.normal}${info.boxes.gold ? '  ·  황금 상자 +1' : ''}  (시작 화면 '꾸미기'에서 열어요)`, W / 2, ny, 15, '#d9785f');
+  const lines = [...info.unlocks, ...(info.gifts || [])].slice(0, 3); // 새로 열린 스킨·기념 선물 안내(최대 3줄)
+  for (const line of lines) {
+    fitText(ctx, line, W / 2, ny, 15, '#e07a5f', W - 50, 'center');
     ny += 23;
   }
-  for (const line of info.unlocks) {
-    text(ctx, line, W / 2, ny, 16, '#e07a5f');
-    ny += 23;
+  const hasBox = info.boxes && (info.boxes.normal || info.boxes.gold);
+  if (hasBox) { // 상자 그림이 톡 나타나고 바로 열 수 있어요
+    const pop = Math.min(1, Math.max(0, (age - 1.2) * 4));
+    drawBoxIcon(ctx, W / 2 - 128, 571, 15 * pop, !!info.boxes.gold);
+    button(ctx, CLEAR_LAYOUT.openBox, info.boxes.gold ? '황금 상자 바로 열기' : '떡 상자 바로 열기', info.boxes.gold ? '#f2b84b' : '#ffb4a2', 19);
   }
 
   if (!info.ending) button(ctx, CLEAR_LAYOUT.next, `다음 스테이지 ${info.stage + 1}`);
   if (info.stars < 3) button(ctx, CLEAR_LAYOUT.retry, `다시 도전 (별 모으기)`, '#8fd6bc', 20);
   button(ctx, CLEAR_LAYOUT.gear, `떡 장비 강화  (포인트 ${pointsLeft(game.meta)})`, '#c3a6ec', 19);
   button(ctx, CLEAR_LAYOUT.title, '타이틀로', '#cbb3a8', 19);
-  text(ctx, `모은 별 ★ ${totalStars(game.meta)} / ${CONFIG.stage.count * 3}`, W / 2, 868, 15, TEXT_SOFT, 'center', 'normal');
+  text(ctx, `모은 별 ★ ${totalStars(game.meta)} / ${CONFIG.stage.count * 3}`, W / 2, 880, 14, TEXT_SOFT, 'center', 'normal');
 }

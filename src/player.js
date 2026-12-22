@@ -4,8 +4,10 @@ import { circlesOverlap } from './collision.js';
 import { MAX_ENEMY_RADIUS, damageEnemy } from './enemies.js';
 import { giveStartWeapons } from './weapons/index.js';
 import { sfx } from './audio.js';
-import { applyGear } from './meta.js';
+import { applyGear, applyCosmetic } from './meta.js';
 import { vibrate } from './haptics.js';
+import { updateSynergy } from './synergy.js';
+import { addRing, addSpark } from './effects.js';
 
 const PCFG = CONFIG.player;
 const { width: W, height: H } = CONFIG.map;
@@ -54,10 +56,23 @@ export function createPlayer(meta = null) {
   p.bigMul = 1; // 보스·큰 곰팡이에게 주는 피해 배율
   p.itemMul = 1; // 아이템 등장 간격 배율(작을수록 자주)
   p.cheerTimer = 0; // 기쁜 표정을 짓는 남은 시간(레벨업·보상)
+  p.synCounts = { melee: 0, ranged: 0, tank: 0 }; // 계열별로 모은 개수
+  p.synLv = { melee: 0, ranged: 0, tank: 0 }; // 계열별 열린 단계
+  p.meleeMul = 1; // 근접 무기·스킬 공격력 배율(근접 1단계)
+  p.meleeShock = false; // 근접 2단계: 맞으면 주변을 밀쳐내요
+  p.meleeRange = 1; // 근접 범위 배율(넓은 휘두르기 카드)
+  p.areaMul = 1; // 폭발·웅덩이 범위 배율(큰 폭발 카드)
+  p.thorns = 0; // 맞으면 주변 적에게 주는 피해(가시 갑옷 카드)
+  p.levelBarrier = 0; // 레벨업할 때 보호막(레벨업 방패 카드)
+  p.levelHeal = 0; // 레벨업 때 더 회복하는 체력(꾸미기 능력치)
   p.spicyTimer = 0; // 떡볶이 아이템(매운맛) 남은 시간
   p.luck = 0; // 영구 능력치 '행운' 레벨(좋은 카드 확률)
   giveStartWeapons(p);
-  if (meta) applyGear(p, meta); // 영구 능력치(스탯·장비) 적용
+  updateSynergy(p); // 시작 무기(떡꼬치=원거리)도 센다
+  if (meta) {
+    applyGear(p, meta); // 영구 능력치(스탯·장비) 적용
+    applyCosmetic(p, meta); // 입고 있는 꾸미기(영웅·전설)의 능력치
+  }
   return p;
 }
 
@@ -189,6 +204,7 @@ export function damagePlayer(game, rawDamage) {
   game.hits = (game.hits || 0) + 1; // 맞은 횟수(별점 ★3 기준)
   sfx('hurt');
   vibrate(40);
+  if (p.meleeShock || p.thorns > 0) reactToHit(game, p); // 근접 2단계 충격파 · 가시 갑옷
 }
 
 // 도깨비불이 쏜 불꽃과 부딪혔는지(무적·방어막·거대 떡 중에는 불꽃만 사라져요)
@@ -211,6 +227,32 @@ export function checkEnemyShots(game) {
     }
   }
 }
+
+// 맞았을 때 주변 적에게 반응: 근접 2단계는 밀쳐내고, 가시 갑옷은 피해를 줘요
+function reactToHit(game, p) {
+  const R = 150;
+  game.grid.query(p.x, p.y, R + MAX_ENEMY_RADIUS, hitNear);
+  for (let i = 0; i < hitNear.length; i++) {
+    const e = hitNear[i];
+    if (!e.alive) continue;
+    const dx = e.x - p.x;
+    const dy = e.y - p.y;
+    const d = Math.hypot(dx, dy) || 1;
+    if (d > R + e.r * 0.5) continue;
+    if (p.thorns > 0) damageEnemy(game, e, p.thorns * p.damageMul);
+    if (p.meleeShock && e.alive && !e.boss) {
+      e.x += (dx / d) * 70;
+      e.y += (dy / d) * 70;
+      e.stunT = Math.max(e.stunT, 0.35);
+    }
+  }
+  if (p.meleeShock) {
+    addRing(game, p.x, p.y, R, '#ff8a7a');
+    addSpark(game, p.x, p.y, '#ffd0c4', 8, 220, 4, 0.5);
+  }
+}
+
+const hitNear = [];
 
 // 보스의 위험 구역(바닥 표시)이 터질 때 그 안에 있으면 피해
 export function checkHazards(game) {

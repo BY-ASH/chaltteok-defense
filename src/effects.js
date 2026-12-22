@@ -1,5 +1,6 @@
 // 짧은 시각 효과(곰팡이 터짐, 폭탄 파동, 글자 띄우기)
 import { CONFIG } from './config.js';
+import { uiPrefs } from './uiKit.js';
 
 export function addEffect(game, effect) {
   if (game.effects.length >= CONFIG.performance.maxEffects) return;
@@ -52,6 +53,7 @@ export function addBolt(game, x1, y1, x2, y2, color) {
 
 // 화면 전체가 잠깐 번쩍(색, 시간, 진하기)
 export function addFlash(game, color, dur = 0.18, alpha = 0.45) {
+  if (uiPrefs.calm) return; // 번쩍임 줄이기
   game.flash = { color, dur, alpha, t: 0 };
 }
 

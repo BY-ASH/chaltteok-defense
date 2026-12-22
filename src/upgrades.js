@@ -7,6 +7,7 @@ import { addXp } from './xp.js';
 import { addText } from './effects.js';
 import { WEAPON_IDS, MAX_WEAPON_LEVEL, giveWeapon, describeWeapon } from './weapons/index.js';
 import { SKILL_IDS, giveSkill, describeSkill } from './skills/index.js';
+import { biasFor } from './synergy.js';
 
 const U = CONFIG.upgrades;
 const STAT_IDS = Object.keys(U.list);
@@ -97,6 +98,17 @@ function valueOf(id, rarity) {
   return isWeaponCard(id) ? U.weaponGain[rarity] : def(id).values[rarity];
 }
 
+// 이미 모은 계열의 항목에 가중치를 더해서 고르기(가중치가 없으면 균등)
+function pickWeighted(pool, player) {
+  const w = pool.map((id) => biasFor(player, id));
+  let roll = Math.random() * w.reduce((s, x) => s + x, 0);
+  for (let i = 0; i < pool.length; i++) {
+    roll -= w[i];
+    if (roll <= 0) return pool[i];
+  }
+  return pool[pool.length - 1];
+}
+
 // 카드 뽑기. 반환: [{ id, rarity, value }, ...] (재사용 배열에 담아요)
 //  forceWeapon: 첫 장은 꼭 무기 카드로(초반에 무기를 만나게)
 export function rollChoices(player, out, forceWeapon = false) {
@@ -113,7 +125,7 @@ export function rollChoices(player, out, forceWeapon = false) {
     }
     if (pool.length === 0 && weaponsOnly) pool = candidates(player, rarity, taken, false);
     if (pool.length === 0) break;
-    const id = pool[Math.floor(Math.random() * pool.length)];
+    const id = pickWeighted(pool, player);
     taken.push(id);
     out.push({ id, rarity, value: valueOf(id, rarity) });
   }
@@ -242,6 +254,18 @@ export function applyUpgrade(game, card) {
       break;
     case 'itemrate':
       p.itemMul = Math.max(0.3, p.itemMul - v / 100);
+      break;
+    case 'meleesize':
+      p.meleeRange += v / 100;
+      break;
+    case 'blast':
+      p.areaMul += v / 100;
+      break;
+    case 'thorns':
+      p.thorns += v;
+      break;
+    case 'levelbarrier':
+      p.levelBarrier += v;
       break;
     case 'xpbag': // 보너스: 경험치를 한 번에 (레벨업이 이어질 수 있어요)
       addXp(game, (game.xpNeed * v) / 100 / (CONFIG.xp.gainMul * p.xpMul));

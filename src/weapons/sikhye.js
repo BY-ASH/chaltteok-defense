@@ -35,7 +35,7 @@ export default {
         free.alive = true;
         free.x = target.x;
         free.y = target.y;
-        free.r = C.radius[i];
+        free.r = C.radius[i] * p.areaMul;
         free.dur = C.duration[i];
         free.life = free.dur;
         free.tick = 0;

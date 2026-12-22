@@ -89,7 +89,7 @@ export const MAX_STAGE = 50;
 export const MAX_GEAR = 40;
 
 export function normalizeMeta(m) {
-  const base = { v: 3, stars: {}, gear: {}, stage: 1, welcome: false, cleared: 0, cos: { owned: {}, equipped: '', boxes: 0, gold: 0, opened: 0, pity: 0 }, daily: { last: '', streak: 0 } };
+  const base = { v: 3, stars: {}, gear: {}, stage: 1, welcome: false, cleared: 0, cos: { owned: {}, equipped: '', boxes: 0, gold: 0, opened: 0, pity: 0, goldPity: 0 }, daily: { last: '', streak: 0 }, gifts: {} };
   if (!m || typeof m !== 'object') return base;
   const stars = {};
   if (m.stars && typeof m.stars === 'object') {
@@ -125,7 +125,8 @@ export function normalizeMeta(m) {
     stars,
     gear,
     cleared,
-    cos: { owned, equipped: typeof c.equipped === 'string' && owned[c.equipped] ? c.equipped : '', boxes: num(c.boxes), gold: num(c.gold), opened: num(c.opened), pity: num(c.pity, 99) },
+    cos: { owned, equipped: typeof c.equipped === 'string' && owned[c.equipped] ? c.equipped : '', boxes: num(c.boxes), gold: num(c.gold), opened: num(c.opened), pity: num(c.pity, 99), goldPity: num(c.goldPity, 99) },
+    gifts: m.gifts && typeof m.gifts === 'object' ? Object.fromEntries(Object.keys(m.gifts).filter((k) => m.gifts[k]).map((k) => [k, true])) : {},
     daily: { last: typeof d.last === 'string' ? d.last.slice(0, 10) : '', streak: num(d.streak, 999) },
     stage: Math.max(1, Math.min(MAX_STAGE, Math.floor(Number(m.stage)) || 1)),
     welcome: !!m.welcome,
@@ -198,6 +199,21 @@ export function saveLang(id) {
 const KEY_VIB = 'chaltteok.vibOn';
 const KEY_WEAR = 'chaltteok.showGear';
 const KEY_TUTORIAL = 'chaltteok.tutorialDone';
+const KEY_BIG = 'chaltteok.bigText';
+const KEY_CALM = 'chaltteok.calm';
+
+export function loadBigText() {
+  return read(KEY_BIG) === '1';
+}
+export function saveBigText(on) {
+  write(KEY_BIG, on ? '1' : '0');
+}
+export function loadCalm() {
+  return read(KEY_CALM) === '1';
+}
+export function saveCalm(on) {
+  write(KEY_CALM, on ? '1' : '0');
+}
 
 export function loadVibOn() {
   return read(KEY_VIB) !== '0';

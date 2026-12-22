@@ -41,7 +41,7 @@ export default {
       const r = s.rocks[i];
       r.t += dt;
       if (r.t < C.fall) continue;
-      const R = C.radius * p.rangeMul;
+      const R = C.radius * p.rangeMul * p.areaMul;
       blast(game, r.x, r.y, R, C.damage * p.damageMul);
       addRing(game, r.x, r.y, R, C.color);
       addSpark(game, r.x, r.y, '#ffb36b', 12, 280, 5, 0.6);
