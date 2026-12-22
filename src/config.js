@@ -405,12 +405,12 @@ export const CONFIG = {
     timeLimit: 600, // 10분(초)
     miniBossEvery: 10, // 이 레벨마다 작은 왕곰팡이
     // 스테이지가 올라갈 때마다 곰팡이가 강해지는 정도(스테이지 1은 ×1)
-    hpPerStage: 0.065,
+    hpPerStage: 0.06,
     speedPerStage: 0.005,
-    damagePerStage: 0.018,
+    damagePerStage: 0.016,
     earlyXp: [0.8, 0.9, 1.0], // 1·2·3스테이지는 레벨이 더 빨리 올라서 짧게(약 2~3분) 끝나요
     parTimeEarly: [140, 170, 200], // 1·2·3스테이지의 ★2 기준 시간(초)
-    easing: [0.75, 0.9, 1, 1, 1], // 묶음마다 적 체력·공격력 배율(처음 스테이지는 부드럽게)
+    easing: [0.8, 1, 1, 1, 1], // 묶음마다 적 체력·공격력 배율(처음 스테이지는 부드럽게)
     // 곰팡이(적) 수 배율: 1스테이지 [첫 값] → 마지막 스테이지 [끝 값]로 서서히 줄어요(평균 약 1.3배)
     countMul: [1.5, 1.1],
     // 별점(3점 만점): ★1 클리어, ★2 기준 시간 안에 클리어, ★3 기준 시간 안 + 맞은 횟수가 기준 이하
@@ -440,8 +440,8 @@ export const CONFIG = {
   //  작은 왕곰팡이: 레벨 10마다 / 스테이지 보스(왕곰팡이): 상한 레벨(또는 10분)에 등장. 체력 수치는 enemies.miniboss / enemies.boss.
   boss: {
     // 10스테이지 묶음마다 보스 체력 배율(낮은 스테이지의 보스는 약하게)
-    hpByDecade: [0.35, 0.6, 0.85, 1.0, 1.1], // 묶음마다 보스 체력 배율(낮은 스테이지의 보스는 약하게)
-    damageByDecade: [0.7, 0.85, 1, 1, 1], // 묶음마다 보스 공격력 배율
+    hpByDecade: [0.4, 0.6, 0.6, 0.9, 1.0], // 묶음마다 보스 체력 배율(낮은 스테이지의 보스는 약하게)
+    damageByDecade: [0.55, 0.8, 0.9, 1, 1], // 묶음마다 보스 공격력 배율
     hpPerMini: 0.12, // 작은 왕곰팡이가 한 스테이지에서 나올 때마다 체력 +12%
     bannerTime: 3, // 등장·처치 안내 글자 시간
     spawnSlow: 2.2, // 보스가 있는 동안 일반 적 등장 간격 배율(1보다 크면 덜 나옴)
@@ -718,19 +718,19 @@ export const CONFIG = {
   //  per: 레벨 1당 오르는 값. 새 스테이지를 시작할 때마다 강화 카드·스킬은 초기화되지만 이건 그대로예요.
   //  효과를 바꾸려면 per 와 text 만 고치면 돼요(적용은 meta.js applyGear).
   meta: {
-    maxLevel: 25,
+    maxLevel: 40, // (예전 25 → 40: 레벨당 효과를 낮춰 최대 효과는 그대로. 별 3개로 50스테이지를 다 깨야 딱 만렙)
     cost: 1, // 한 번 올릴 때 드는 포인트
     items: [
-      { id: 'str', group: 'stat', name: '힘', glyph: '힘', color: '#ff9fa8', per: 3, text: '공격력 +{v}%', unit: '%' },
-      { id: 'agi', group: 'stat', name: '민첩', glyph: '민', color: '#8fd6bc', per: 1.2, text: '이동 속도 +{v}%', unit: '%' },
-      { id: 'vit', group: 'stat', name: '체력', glyph: '체', color: '#ffb4c8', per: 4, text: '최대 체력 +{v}', unit: '' },
-      { id: 'luck', group: 'stat', name: '행운', glyph: '운', color: '#ffe08a', per: 0.8, text: '치명타 +{v}% · 좋은 카드 확률↑', unit: '%' },
-      { id: 'wis', group: 'stat', name: '지혜', glyph: '지', color: '#a8dcf0', per: 2, text: '경험치 +{v}%', unit: '%' },
-      { id: 'hat', group: 'gear', name: '고깔 모자', icon: 'hat', color: '#c3a6ec', per: 2, text: '시작할 때 보호막 최대 체력의 {v}%', unit: '%' },
-      { id: 'shirt', group: 'gear', name: '비단 저고리', icon: 'shirt', color: '#ffb4a2', per: 0.8, text: '받는 피해 -{v}%', unit: '%' },
-      { id: 'pants', group: 'gear', name: '솜바지', icon: 'pants', color: '#9fd48c', per: 0.08, text: '체력이 초당 {v} 회복', unit: '' },
-      { id: 'shoes', group: 'gear', name: '꽃신', icon: 'shoes', color: '#f9bd7d', per: 3, text: '획득 범위 +{v}', unit: '' },
-      { id: 'weapon', group: 'gear', name: '떡메 방망이', icon: 'weapon', color: '#c9a27e', per: 2, text: '공격 속도 +{v}%', unit: '%' },
+      { id: 'str', group: 'stat', name: '힘', glyph: '힘', color: '#ff9fa8', per: 1.9, text: '공격력 +{v}%', unit: '%' },
+      { id: 'agi', group: 'stat', name: '민첩', glyph: '민', color: '#8fd6bc', per: 0.75, text: '이동 속도 +{v}%', unit: '%' },
+      { id: 'vit', group: 'stat', name: '체력', glyph: '체', color: '#ffb4c8', per: 2.5, text: '최대 체력 +{v}', unit: '' },
+      { id: 'luck', group: 'stat', name: '행운', glyph: '운', color: '#ffe08a', per: 0.5, text: '치명타 +{v}% · 좋은 카드 확률↑', unit: '%' },
+      { id: 'wis', group: 'stat', name: '지혜', glyph: '지', color: '#a8dcf0', per: 1.25, text: '경험치 +{v}%', unit: '%' },
+      { id: 'hat', group: 'gear', name: '고깔 모자', icon: 'hat', color: '#c3a6ec', per: 1.25, text: '시작할 때 보호막 최대 체력의 {v}%', unit: '%' },
+      { id: 'shirt', group: 'gear', name: '비단 저고리', icon: 'shirt', color: '#ffb4a2', per: 0.5, text: '받는 피해 -{v}%', unit: '%' },
+      { id: 'pants', group: 'gear', name: '솜바지', icon: 'pants', color: '#9fd48c', per: 0.05, text: '체력이 초당 {v} 회복', unit: '' },
+      { id: 'shoes', group: 'gear', name: '꽃신', icon: 'shoes', color: '#f9bd7d', per: 1.9, text: '획득 범위 +{v}', unit: '' },
+      { id: 'weapon', group: 'gear', name: '떡메 방망이', icon: 'weapon', color: '#c9a27e', per: 1.25, text: '공격 속도 +{v}%', unit: '%' },
     ],
   },
 

@@ -86,7 +86,7 @@ const KEY_META_BAK = 'chaltteok.meta.bak';
 // 어떤 모양으로 들어와도 안전한 진행 상황으로 다듬기(옛 저장 형식도 받아들여요)
 //  v3 이전(스테이지 100개 · 장비 최대 50레벨) 기록은 50스테이지 · 장비 25레벨에 맞춰 자동으로 옮겨요.
 export const MAX_STAGE = 50;
-export const MAX_GEAR = 25;
+export const MAX_GEAR = 40;
 
 export function normalizeMeta(m) {
   const base = { v: 3, stars: {}, gear: {}, stage: 1, welcome: false, cleared: 0, cos: { owned: {}, equipped: '', boxes: 0, gold: 0, opened: 0, pity: 0 }, daily: { last: '', streak: 0 } };

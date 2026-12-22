@@ -32,7 +32,7 @@ export function drawGearWear(ctx, x, y, r, meta, s = {}, showGear = true) {
   const top = cy - ry;
   const look = (s.lookX || 0) * r * 0.08;
   const lv = (id) => (showGear ? gearLevel(meta, id) : 0); // 장비 입히기를 끄면 장비는 안 보여요(꾸미기는 늘 보여요)
-  const trim = (id) => (lv(id) >= 12 ? GOLD : '#ffffff');
+  const trim = (id) => (lv(id) >= 20 ? GOLD : '#ffffff');
 
   // 솜바지 단 + 꽃신(발 위에 덮어서)
   for (const side of [-1, 1]) {
@@ -80,7 +80,7 @@ export function drawGearWear(ctx, x, y, r, meta, s = {}, showGear = true) {
     ctx.beginPath();
     ctx.arc(bx, by, r * 0.075, 0, Math.PI * 2);
     ctx.fill();
-    if (lv('shirt') >= 25) sparkle(ctx, bx + r * 0.38, by - r * 0.12, r * 0.12);
+    if (lv('shirt') >= 40) sparkle(ctx, bx + r * 0.38, by - r * 0.12, r * 0.12);
   }
 
   // 고깔 모자(머리 위). 머리 위 꾸미기를 쓰면 꾸미기가 우선이에요
@@ -106,7 +106,7 @@ export function drawGearWear(ctx, x, y, r, meta, s = {}, showGear = true) {
     ctx.beginPath();
     ctx.ellipse(hx - r * 0.12, hy - r * 0.36, r * 0.05, r * 0.2, 0.3, 0, Math.PI * 2);
     ctx.fill();
-    if (lv('hat') >= 25) sparkle(ctx, hx + r * 0.42, hy - r * 0.62, r * 0.14);
+    if (lv('hat') >= 40) sparkle(ctx, hx + r * 0.42, hy - r * 0.62, r * 0.14);
   }
 
   // 떡메 방망이(오른쪽 손에)
@@ -128,7 +128,7 @@ export function drawGearWear(ctx, x, y, r, meta, s = {}, showGear = true) {
     ctx.beginPath();
     ctx.roundRect(-r * 0.24, -r * 0.74, r * 0.48, r * 0.05, r * 0.02);
     ctx.fill();
-    if (lv('weapon') >= 25) sparkle(ctx, r * 0.3, -r * 0.95, r * 0.12);
+    if (lv('weapon') >= 40) sparkle(ctx, r * 0.3, -r * 0.95, r * 0.12);
     ctx.restore();
   }
 
