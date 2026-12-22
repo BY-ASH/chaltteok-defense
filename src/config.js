@@ -756,6 +756,14 @@ export const CONFIG = {
     { name: '별빛 떡나라', deco: 'star', bg: '#eceaf8', ink: '#c6c0ea', outside: '#dcd8f0', edge: '#b9b2e0', swatch: '#d4cff5' },
   ],
 
+  // ---------------- 광고·인앱결제 자리(지금은 꺼짐, docs/monetization.md) ----------------
+  monetize: {
+    adsEnabled: false,
+    iapEnabled: false,
+    ads: { extraBox: { reward: { normal: 1 } } }, // 보상형 광고 자리
+    products: { noads: { reward: {} }, supporter: { reward: { gold: 3 } } }, // 한 번만 사는 상품(예시)
+  },
+
   // ---------------- 떡 상자·꾸미기(겉모습만 바뀌는 수집 요소, 결제 없이 플레이로만 얻어요) ----------------
   //  스테이지를 클리어하면 떡 상자 1개, 별 3개로 클리어하면 황금 상자도 1개. 오늘의 시루(하루 한 번)에서도 받아요.
   //  pity: 이 횟수 안에 희귀 이상이 한 번은 꼭 나와요(천장). 황금 상자는 희귀 이상이 확정이에요.

@@ -1,4 +1,5 @@
 // 게임 하나의 상태(game), 캔버스·입력 준비, 여러 화면이 함께 쓰는 작은 도우미들
+import { grantReward } from './rewards.js';
 import { CONFIG } from './config.js';
 import { Input } from './input.js';
 import { Pool } from './pool.js';
@@ -132,8 +133,7 @@ saveMeta(game.meta); // 본 저장과 백업 저장을 맞춰 둬요
 // 환영 선물: 처음 실행하면 떡 상자 2개 + 황금 상자 1개(한 번만). 환영 화면에서 보여줘요.
 if (!game.meta.welcome) {
   game.meta.welcome = true;
-  game.meta.cos.boxes += CONFIG.gifts.welcome.normal;
-  game.meta.cos.gold += CONFIG.gifts.welcome.gold;
+  grantReward(game.meta, CONFIG.gifts.welcome, 'welcome');
   saveMeta(game.meta);
   game.welcomeShow = true;
 }

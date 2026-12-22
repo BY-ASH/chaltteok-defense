@@ -295,10 +295,15 @@ src/
 - **파일을 추가·삭제했거나 배포하기 전에는 `python tools/make_sw.py`를 다시 돌려** sw.js의 파일 목록·버전을 갱신한다.
 - 구글 플레이 출시는 이 PWA를 TWA(Bubblewrap/PWABuilder)로 포장하는 방식을 먼저 고려한다(개발자 계정, 개인정보 처리방침, 비공개 테스트 등 절차는 별도).
 
+## 광고·결제 자리(지금은 꺼짐)
+
+- 방침: 무료·광고 없이 출시하고 나중에 확장. 상자를 늘릴 때는 **반드시 `rewards.js grantReward`**를 쓴다(`meta.cos.boxes += …` 직접 쓰지 않기).
+- `monetize.js`(연결 끼우기·광고 보상·구매·복원), `config.monetize`, `meta.purchases`. 켜기 전에 `docs/monetization.md`를 읽는다.
+
 ## 출시 파일과 테스트
 
 - `privacy.html`(개인정보 처리방침, [날짜]·[개발자 이름]·[연락 이메일] 채우기), `release/`(앱 인증 `assetlinks.json` 틀과 순서, `ansh925-hub.github.io` 저장소는 **허락받고** 만들기), `docs/`(스토어 등록 초안·플레이 출시 순서).
-- 테스트: `node --import ./tests/stub.mjs tests/run.mjs` — `tests/cases/`에 주제별 파일(boxes 상자·선물, meta 별·포인트·저장 이전, cosmetics 꾸미기 능력치, stage 스테이지·카드·설정 점검, synergy 계열). 새 테스트는 cases 에 파일을 추가하고 run.mjs 목록에 이름을 적는다. 화면과 전투는 자동 테스트가 없으니 브라우저(`?debug`)로 확인한다.
+- 테스트: `node --import ./tests/stub.mjs tests/run.mjs` — `tests/cases/`에 주제별 파일(boxes 상자·선물, meta 별·포인트·저장 이전, cosmetics 꾸미기 능력치, stage 스테이지·카드·설정 점검, synergy 계열, monetize 지급 통로·광고/결제 자리). 새 테스트는 cases 에 파일을 추가하고 run.mjs 목록에 이름을 적는다. 화면과 전투는 자동 테스트가 없으니 브라우저(`?debug`)로 확인한다.
 
 ## 화면과 좌표(중요)
 

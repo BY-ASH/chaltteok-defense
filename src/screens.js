@@ -238,7 +238,9 @@ export function restoreBackupCode() {
   }
   const ok = window.confirm(`이 코드로 기록을 바꿀까요?\n클리어 ${m.cleared}스테이지 · 장비 ${totalGearLevels(m)}레벨\n지금 기록은 사라져요.`);
   if (!ok) return;
+  const bought = game.meta.purchases; // 이 기기의 구매 기록은 그대로
   Object.assign(game.meta, m);
+  game.meta.purchases = bought;
   saveMeta(game.meta);
   game.stage = Math.max(1, Math.min(game.meta.cleared + 1, game.meta.stage));
   if (!skinOpen(game.meta, SKINS[game.skinIndex])) game.skinIndex = 0;

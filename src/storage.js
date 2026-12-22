@@ -89,7 +89,7 @@ export const MAX_STAGE = 50;
 export const MAX_GEAR = 40;
 
 export function normalizeMeta(m) {
-  const base = { v: 3, stars: {}, gear: {}, stage: 1, welcome: false, cleared: 0, cos: { owned: {}, equipped: '', boxes: 0, gold: 0, opened: 0, pity: 0, goldPity: 0 }, daily: { last: '', streak: 0 }, gifts: {} };
+  const base = { v: 3, stars: {}, gear: {}, stage: 1, welcome: false, cleared: 0, cos: { owned: {}, equipped: '', boxes: 0, gold: 0, opened: 0, pity: 0, goldPity: 0 }, daily: { last: '', streak: 0 }, gifts: {}, purchases: {} };
   if (!m || typeof m !== 'object') return base;
   const stars = {};
   if (m.stars && typeof m.stars === 'object') {
@@ -127,6 +127,7 @@ export function normalizeMeta(m) {
     cleared,
     cos: { owned, equipped: typeof c.equipped === 'string' && owned[c.equipped] ? c.equipped : '', boxes: num(c.boxes), gold: num(c.gold), opened: num(c.opened), pity: num(c.pity, 99), goldPity: num(c.goldPity, 99) },
     gifts: m.gifts && typeof m.gifts === 'object' ? Object.fromEntries(Object.keys(m.gifts).filter((k) => m.gifts[k]).map((k) => [k, true])) : {},
+    purchases: m.purchases && typeof m.purchases === 'object' ? Object.fromEntries(Object.keys(m.purchases).filter((k) => m.purchases[k]).map((k) => [k, true])) : {},
     daily: { last: typeof d.last === 'string' ? d.last.slice(0, 10) : '', streak: num(d.streak, 999) },
     stage: Math.max(1, Math.min(MAX_STAGE, Math.floor(Number(m.stage)) || 1)),
     welcome: !!m.welcome,
@@ -171,7 +172,9 @@ export function importCode(code) {
   try {
     const m = /^\s*CHAL2-([0-9a-z]+)-([A-Za-z0-9+/=]+)\s*$/.exec(code || '');
     if (!m || hash(m[2]) !== m[1]) return null;
-    return normalizeMeta(JSON.parse(decodeURIComponent(escape(atob(m[2])))));
+    const meta = normalizeMeta(JSON.parse(decodeURIComponent(escape(atob(m[2])))));
+    meta.purchases = {}; // 산 기록은 코드로 옮기지 않아요(결제 서비스에서 되살려요)
+    return meta;
   } catch {
     return null;
   }

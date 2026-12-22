@@ -1,5 +1,6 @@
 // 영구 능력치(스탯 5 + 장비 5), 별점·포인트 계산, 스킨 봉인, 떡 상자·꾸미기, 떡에게 적용.
 // 숫자(레벨당 오르는 값)는 config.js 의 meta / stage / cosmetics 항목에서 바꿔요.
+import { grantReward } from './rewards.js';
 import { CONFIG } from './config.js';
 import { saveMeta } from './storage.js';
 import { decadeOf, parTime } from './stage.js';
@@ -116,9 +117,7 @@ export function boxForStage(stage) {
 
 export function grantStageBox(meta, stage) {
   const kind = boxForStage(stage);
-  if (kind === 'gold') meta.cos.gold += 1;
-  else if (kind === 'normal') meta.cos.boxes += 1;
-  return { normal: kind === 'normal' ? 1 : 0, gold: kind === 'gold' ? 1 : 0 };
+  return grantReward(meta, { normal: kind === 'normal' ? 1 : 0, gold: kind === 'gold' ? 1 : 0 }, 'stage');
 }
 
 function pickRarity(weights) {
@@ -236,11 +235,10 @@ export function claimDaily(meta) {
   meta.daily.streak = meta.daily.last === dayKey(yesterday) ? meta.daily.streak + 1 : 1;
   meta.daily.last = dayKey();
   const gotGold = Math.random() < 0.3;
-  if (gotGold) meta.cos.gold += 1;
-  else meta.cos.boxes += 1;
+  grantReward(meta, gotGold ? { gold: 1 } : { normal: 1 }, 'daily');
   const day = ((meta.daily.streak - 1) % 7) + 1; // 7일 주기
   const bonus = day === 3 || day === 7;
-  if (bonus) meta.cos.gold += 1;
+  if (bonus) grantReward(meta, { gold: 1 }, 'daily');
   saveMeta(meta);
   return { normal: gotGold ? 0 : 1, gold: (gotGold ? 1 : 0) + (bonus ? 1 : 0), bonus, streak: meta.daily.streak, day };
 }
@@ -261,8 +259,7 @@ export function checkGifts(meta) {
     else if (g.cond === 'allclear') ok = meta.cleared >= g.n;
     if (!ok) continue;
     meta.gifts[g.id] = true;
-    meta.cos.boxes += g.normal;
-    meta.cos.gold += g.gold;
+    grantReward(meta, g, 'gift');
     out.push(g);
   }
   if (out.length) saveMeta(meta);
