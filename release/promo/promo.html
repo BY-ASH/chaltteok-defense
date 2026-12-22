@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="../../assets/fonts/jua.css">
+<style>html,body{margin:0;padding:0;overflow:hidden;background:#fbeee4}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script type="module">
+// 홍보 이미지 5장: promo.html?n=1..5 (게임의 그림 함수를 그대로 써요)
+import { SKINS } from '../../src/skins/index.js';
+import { drawCosmetic } from '../../src/cosmetics.js';
+import { enemySprite } from '../../src/enemyArt.js';
+import { CONFIG } from '../../src/config.js';
+import { drawSkillIcon } from '../../src/skills/index.js';
+import { drawCardIcon, cardColor } from '../../src/icons.js';
+
+const n = Number(new URLSearchParams(location.search).get('n') || 1);
+const [W, H] = n === 1 ? [1024, 500] : [1080, 1920];
+const c = document.getElementById('c');
+c.width = W; c.height = H;
+const g = c.getContext('2d');
+const FONT = '"Jua","Malgun Gothic",sans-serif';
+const INK = '#6b4f45', CORAL = '#e8715a';
+await Promise.all([...document.fonts].map((f) => f.load().catch(() => {})));
+
+function txt(s, x, y, size, color = INK, outline = 0, align = 'center') {
+  g.font = `${size}px ${FONT}`; g.textAlign = align; g.textBaseline = 'middle';
+  if (outline) { g.lineJoin = 'round'; g.lineWidth = outline; g.strokeStyle = '#fff'; g.strokeText(s, x, y); }
+  g.fillStyle = color; g.fillText(s, x, y);
+}
+function disc(x, y, r, color, a = 1) {
+  g.globalAlpha = a; g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1;
+}
+function panel(x, y, w, h, color = 'rgba(255,255,255,0.94)', r = 40) {
+  g.fillStyle = 'rgba(150,90,70,0.16)'; g.beginPath(); g.roundRect(x, y + 8, w, h, r); g.fill();
+  g.fillStyle = color; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill();
+}
+function chip(s, x, y, size, bg) {
+  g.font = `${size}px ${FONT}`;
+  const w = g.measureText(s).width + size * 1.6;
+  panel(x - w / 2, y - size * 0.9, w, size * 1.8, bg, size * 0.9);
+  txt(s, x, y + 2, size, '#fff');
+}
+function bg(top, bottom) {
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, top); gr.addColorStop(1, bottom);
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 90; i++) disc(rnd() * W, rnd() * H, 4 + rnd() * 14, '#ffffff', 0.25 + rnd() * 0.35);
+}
+function rays(x, y, rad, color) {
+  g.save(); g.translate(x, y);
+  for (let i = 0; i < 18; i++) {
+    g.fillStyle = color; g.globalAlpha = i % 2 ? 0.18 : 0.32; g.beginPath(); g.moveTo(0, 0);
+    g.arc(0, 0, rad, (i * Math.PI) / 9, ((i + 0.55) * Math.PI) / 9); g.closePath(); g.fill();
+  }
+  g.restore(); g.globalAlpha = 1;
+}
+// 떡(스킨) + 꾸미기. 작게 그린 것을 키우면 흐려지지 않게 바로 큰 반지름으로 그려요
+function ttok(x, y, r, skin = 0, cos = '') {
+  const st = { squash: 1, lookX: 0, hurt: false, blink: false, walk: 0 };
+  disc(x, y + r * 0.95, r * 0.01, '#000', 0);
+  g.fillStyle = 'rgba(150,90,70,0.18)'; g.beginPath(); g.ellipse(x, y + r * 0.92, r * 0.95, r * 0.2, 0, 0, Math.PI * 2); g.fill();
+  SKINS[skin].draw(g, x, y, r, st);
+  if (cos) drawCosmetic(g, cos, x, y, r, st);
+}
+// 게임용 작은 그림을 늘리면 흐려지므로, 반지름을 키워서 처음부터 크게 그려요
+const baseR = Object.fromEntries(Object.entries(CONFIG.enemies).map(([k, v]) => [k, v.radius]));
+function foe(type, x, y, scale) {
+  CONFIG.enemies[type].radius = Math.round(baseR[type] * scale);
+  const s = enemySprite(type, scale);
+  const w = s.half * 2;
+  g.drawImage(s.canvas, x - w / 2, y - w / 2, w, w);
+}
+const ready = () => { document.title = 'ready'; };
+g.imageSmoothingQuality = 'high';
+
+if (n === 1) { // 대표 이미지(그래픽 이미지 1024×500)
+  bg('#ffe3d6', '#fff6e8'); rays(760, 260, 620, '#ffc9a8');
+  for (const [t, x, y, s] of [['blob', 560, 90, 2.6], ['swift', 970, 120, 2.6], ['rat', 580, 420, 3], ['wisp', 980, 380, 3], ['magpie', 590, 250, 2.4], ['spore', 900, 450, 2.6]]) foe(t, x, y, s);
+  ttok(775, 275, 150, 0, 'goldsiru');
+  txt('찰떡방위대', 290, 185, 96, CORAL, 18);
+  txt('말랑한 떡이 마을을 지켜요!', 290, 285, 36, INK, 10);
+  chip('광고 없음 · 결제 없음', 290, 372, 28, '#6fbf9c');
+}
+if (n === 2) { // 주인공
+  bg('#ffd9d9', '#fff2df'); rays(540, 1020, 1400, '#ffc4a3');
+  txt('찰떡방위대', 540, 220, 160, CORAL, 30);
+  txt('말랑말랑 귀여운 서바이벌', 540, 365, 56, INK, 14);
+  for (const [t, x, y, s] of [['blob', 160, 640, 5], ['swift', 920, 600, 5], ['lump', 140, 1250, 4.2], ['splitter', 940, 1280, 4.6], ['rat', 250, 1480, 6], ['magpie', 840, 1500, 6], ['wisp', 540, 560, 5]]) foe(t, x, y, s);
+  for (const [dx, dy] of [[350, 700], [730, 700], [190, 920], [890, 920], [150, 1070], [930, 1070], [430, 1470], [650, 1470]]) { disc(dx, dy, 26, '#ffffff'); disc(dx, dy, 17, '#ffb4a2'); }
+  ttok(540, 1040, 270, 0, 'flowercrown');
+  panel(90, 1620, 900, 200);
+  txt('손가락 하나로 이동, 공격은 자동!', 540, 1682, 54, INK);
+  txt('곰팡이를 물리치고 강화 카드를 골라요', 540, 1765, 40, CORAL);
+}
+if (n === 3) { // 적과 보스
+  bg('#d9d0f7', '#fdeaf2'); rays(540, 700, 1300, '#c8b4f0');
+  txt('5개의 적 무리가', 540, 170, 100, INK, 22);
+  txt('마을로 몰려온다!', 540, 295, 100, CORAL, 22);
+  const boss = [['boss', '왕곰팡이'], ['ratboss', '쥐 대장'], ['staleboss', '돌떡 대왕'], ['magpieboss', '까치 대장'], ['wispboss', '도깨비 대왕']];
+  const pos = [[300, 560], [780, 560], [300, 930], [780, 930], [540, 1215]];
+  boss.forEach(([t, name], i) => {
+    const [x, y] = pos[i];
+    disc(x, y, 150, '#ffffff', 0.85);
+    foe(t, x, y - 4, 82 / baseR[t]);
+    chip(name, x, y + 150, 38, '#8f74c9');
+  });
+  ttok(170, 1650, 105, 1); ttok(540, 1665, 118, 0, 'crown'); ttok(910, 1650, 105, 2);
+  txt('50개 스테이지 · 보스마다 다른 기술', 540, 1840, 50, INK, 12);
+}
+if (n === 4) { // 무기와 스킬
+  bg('#cdeee0', '#fff6e4');
+  txt('나만의 조합을', 540, 180, 108, INK, 22);
+  txt('만들어 봐!', 540, 310, 108, CORAL, 22);
+  const weapons = [['skewer', '떡꼬치'], ['dango', '경단'], ['sikhye', '식혜 웅덩이'], ['songpyeon', '송편 부메랑'], ['sauce', '떡볶이 소스'], ['garae', '가래떡 구이']];
+  txt('무기 6종', 540, 455, 56, INK);
+  weapons.forEach(([id, name], i) => {
+    const x = 90 + (i % 3) * 310, y = 510 + Math.floor(i / 3) * 270;
+    panel(x, y, 280, 240);
+    drawCardIcon(g, `weapon:${id}`, x + 140, y + 100, 68, cardColor(`weapon:${id}`));
+    txt(name, x + 140, y + 200, 36);
+  });
+  txt('특수 스킬 10종', 540, 1110, 56, INK);
+  ['petals', 'timestop', 'giant', 'mallet', 'firework', 'lightning', 'meteor', 'nectar', 'vortex', 'frost'].forEach((id, i) => {
+    const x = 140 + (i % 5) * 200, y = 1235 + Math.floor(i / 5) * 190;
+    disc(x, y, 80, '#ffffff'); drawSkillIcon(g, id, x, y, 62);
+  });
+  panel(60, 1560, 960, 290);
+  txt('같은 계열을 모으면 시너지 발동!', 540, 1632, 52, INK);
+  chip('근접', 230, 1750, 54, '#ff8a7a'); chip('원거리', 540, 1750, 54, '#5fa8e0'); chip('탱커', 850, 1750, 54, '#5fc08c');
+}
+if (n === 5) { // 수집
+  bg('#fff0c4', '#ffe3ea'); rays(540, 500, 900, '#ffd98a');
+  txt('모으는 재미까지!', 540, 180, 108, CORAL, 22);
+  txt('떡 12종 · 꾸미기 24종', 540, 310, 58, INK, 14);
+  SKINS.forEach((sk, i) => {
+    const x = 165 + (i % 4) * 250, y = 500 + Math.floor(i / 4) * 250;
+    disc(x, y, 112, '#ffffff', 0.9); ttok(x, y + 8, 68, i);
+  });
+  txt('상자를 열어 꾸며 봐요', 540, 1225, 54, INK, 12);
+  ['crown', 'moonbunny', 'wizardhat', 'halo', 'catear', 'phoenix', 'galaxy', 'flowercrown'].forEach((id, i) => {
+    const x = 165 + (i % 4) * 250, y = 1390 + Math.floor(i / 4) * 250;
+    panel(x - 112, y - 115, 224, 230, 'rgba(255,255,255,0.94)', 50); ttok(x, y + 28, 66, 0, id);
+  });
+  chip('광고 없음 · 결제 없음 · 오프라인 OK', 540, 1830, 48, '#6fbf9c');
+}
+ready();
+</script></body></html>
