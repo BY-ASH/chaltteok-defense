@@ -3,7 +3,7 @@
 회사 네트워크는 PWABuilder 의 패키지 서버를 막아요. **집 PC나 개인 인터넷**에서 하세요. 설치할 프로그램은 없어요.
 
 ## 준비
-- 게임 주소: `https://ansh925-hub.github.io/chaltteok-defense/`
+- 게임 주소: `https://by-ash.github.io/chaltteok-defense/`
 - 패키지 이름: `com.chaltteok.defense` (**스토어 출시 후에는 못 바꿔요**)
 
 ## 1. 만들기
@@ -11,7 +11,7 @@
 2. **Package For Stores** → Google Play 의 **Generate Package**
 3. **Package ID** 칸을 `com.chaltteok.defense` 로 바꾸기
 4. **All Settings** 를 펼쳐 확인(보통 그대로 둬요)
-   - Host `ansh925-hub.github.io`, Start URL `/chaltteok-defense/`
+   - Host `by-ash.github.io`, Start URL `/chaltteok-defense/`
    - App name / Short name `찰떡방위대`, Version `1.0.0.0`
    - Signing key 는 **새로 만들기(New)**
 5. **Download Package** → ZIP 저장
@@ -32,8 +32,8 @@
 
 ## 4. 앱 인증 (주소창 없애기)
 1. ZIP 의 `assetlinks.json` **내용**을 Claude 에게 붙여 넣어요(지문은 공개돼도 되는 값이에요).
-2. `ansh925-hub.github.io` 저장소의 `.well-known/assetlinks.json` 을 그 내용으로 바꿔 올려요.
-3. https://ansh925-hub.github.io/.well-known/assetlinks.json 이 새 내용으로 보이는지 확인해요.
+2. `by-ash.github.io` 저장소의 `.well-known/assetlinks.json` 을 그 내용으로 바꿔 올려요.
+3. https://by-ash.github.io/.well-known/assetlinks.json 이 새 내용으로 보이는지 확인해요.
 
 ## 5. 폰에 설치해 보기
 1. `.apk` 를 폰으로 옮겨서 누르기 → "출처를 알 수 없는 앱 설치" 허용(설치 후 다시 꺼 두세요)
