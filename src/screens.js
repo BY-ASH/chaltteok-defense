@@ -10,12 +10,13 @@ import { SETTINGS_LAYOUT } from './settingsUi.js';
 import { CLOSET_LAYOUT, pageItems, PAGES as CLOSET_PAGES } from './closetUi.js';
 import { availableLangs, getLang, setLang } from './i18n.js';
 import { haptics, setVibOn, vibSupported, vibrate } from './haptics.js';
-import { TITLE_LAYOUT } from './render.js';
+import { TITLE_LAYOUT, titleButtons } from './render.js';
 import { SKINS } from './skins/index.js';
 import { GUIDE_LAYOUT, GUIDE_PAGES } from './guideUi.js';
 import { audio, setMusic, setMusicOn, setSfxOn, sfx } from './audio.js';
 import { saveMeta, exportCode, importCode, saveShowGear, saveBigText, saveCalm, saveTutorialDone } from './storage.js';
 import { PAGES, changeSkin, changeStage, game, hitCircle, hitRect, input, say, startRun } from './gameState.js';
+import { continueRun } from './playFlow.js';
 import { openGear } from './playFlow.js';
 
 // ---------------- 상태별 업데이트 ----------------
@@ -73,7 +74,10 @@ export function updateTitle() {
   if (input.wasPressed('ArrowRight', 'KeyD')) changeSkin(1);
   if (input.wasPressed('ArrowDown', 'KeyS')) changeStage(-1);
   if (input.wasPressed('ArrowUp', 'KeyW')) changeStage(1);
-  let start = input.wasPressed('Enter', 'NumpadEnter');
+  const L = titleButtons(game);
+  const enter = input.wasPressed('Enter', 'NumpadEnter');
+  let resume = enter && !!game.savedRun;
+  let start = enter && !game.savedRun;
   for (const c of input.clicks) {
     if (hitCircle(c, TITLE_LAYOUT.prev)) changeSkin(-1);
     else if (hitCircle(c, TITLE_LAYOUT.next)) changeSkin(1);
@@ -82,11 +86,17 @@ export function updateTitle() {
     else if (hitRect(c, TITLE_LAYOUT.stageJump)) openStages();
     else if (hitCircle(c, TITLE_LAYOUT.settings)) openSettings('title');
     else if (hitRect(c, TITLE_LAYOUT.closet)) openCloset('title');
-    else if (hitRect(c, TITLE_LAYOUT.gear)) openGear('title');
-    else if (hitRect(c, TITLE_LAYOUT.start)) start = true;
+    else if (hitRect(c, L.gear)) openGear('title');
+    else if (L.resume && hitRect(c, L.resume)) resume = true;
+    else if (hitRect(c, L.start)) start = true;
     else if (hitCircle(c, TITLE_LAYOUT.help)) game.guide = { kind: 'quick', page: 0 };
   }
   if (game.guide || game.state !== 'title') return; // 방금 다른 화면을 열었으면 이번 프레임엔 시작하지 않아요
+  if (resume) {
+    if (input.usingTouch) enterFullscreen();
+    continueRun();
+    return;
+  }
   if (start) {
     const sk = SKINS[game.skinIndex];
     if (!skinOpen(game.meta, sk)) { // 봉인된 떡으로는 시작할 수 없어요

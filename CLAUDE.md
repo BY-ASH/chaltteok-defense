@@ -274,6 +274,7 @@ src/
 - 능력치는 `player` 객체에 있다(`damageMul`, `fireRateMul`, `extraShots`, `pierce`, `rangeMul`, `pickupRange`, `speed`, `maxHp`, `armor`, `crit`, `critMul`, `regen`, `invMul`, `xpMul`, `skillCdMul`, `killHeal`, `shieldRegen`, `bigMul`, `itemMul`, `luck`). 한 판이 끝나면 사라지고, 새 판은 영구 능력치(`meta.js`)를 얹어서 시작한다.
 - 보호막(`player.barrier`): 체력이 가득할 때 회복하면(아이템·간식 카드·꿀 약) 넘친 만큼 쌓이고, 피해를 체력보다 먼저 받는다. 한도 `player.barrierMaxRatio`.
 - 저장: 진행 상황 `chaltteok.meta`, 최고 기록 `chaltteok.bestLevel/bestTime`, 스킨·소리 설정.
+- **이어 하기**(`resume.js`, `chaltteok.run`): 떡의 성장(레벨·무기·스킬·체력·시간)만 저장하고 곰팡이는 새로 나온다. 10초마다·멈춤·카드 선택·앱 전환 때 저장, 클리어·게임 오버 때 삭제. `player` 에 객체를 새로 넣으면 저장에 담기는지 확인할 것.
 
 ## 그래픽·글꼴·음악
 

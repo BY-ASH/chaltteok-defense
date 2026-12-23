@@ -88,6 +88,11 @@ function roundIconButton(ctx, c, glyph, color) {
   }
 }
 
+// 하던 판이 있으면 '이어 하기'가 큰 버튼이 되고, 나머지는 아래로 내려가요
+export function titleButtons(game) {
+  return game.savedRun ? TITLE_LAYOUT.saved : TITLE_LAYOUT;
+}
+
 export function drawTitle(ctx, game) {
   drawPlainFloor(ctx, themeOf(game.stage));
   const L = TITLE_LAYOUT;
@@ -150,9 +155,18 @@ export function drawTitle(ctx, game) {
   ctx.globalAlpha = 1;
 
   const touch = game.input?.usingTouch;
-  uiButton(ctx, L.start, touch ? '시작하기' : 'Enter  시작', locked ? '#cbb3a8' : '#ffb4a2', 24);
+  const B = titleButtons(game);
+  if (B.resume) {
+    const run = game.savedRun;
+    const sec = Math.floor(run.runTime);
+    uiButton(ctx, B.resume, '이어 하기', '#ffb4a2', 24);
+    text(ctx, `스테이지 ${run.stage}  ·  레벨 ${run.level}  ·  ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, W / 2, B.infoY, 14, TEXT_SOFT, 'center', 'normal');
+    uiButton(ctx, B.start, '새로 시작', locked ? '#cbb3a8' : '#c9b2a6', 20);
+  } else {
+    uiButton(ctx, B.start, touch ? '시작하기' : 'Enter  시작', locked ? '#cbb3a8' : '#ffb4a2', 24);
+  }
   const pts = pointsLeft(meta);
-  uiButton(ctx, L.gear, pts > 0 ? `떡 장비 강화  ★${pts}` : '떡 장비 강화', pts > 0 ? '#f2b84b' : '#d9a86c', 21);
+  uiButton(ctx, B.gear, pts > 0 ? `떡 장비 강화  ★${pts}` : '떡 장비 강화', pts > 0 ? '#f2b84b' : '#d9a86c', 21);
 
   if (meta.cleared > 0) {
     text(ctx, `클리어한 스테이지 ${meta.cleared} / ${CONFIG.stage.count}  ·  모은 별 ★${totalStars(meta)}  ·  장비 ${totalGearLevels(meta)}레벨`, W / 2, 900, 14, '#e8a594');

@@ -236,3 +236,26 @@ export function loadTutorialDone() {
 export function saveTutorialDone(done) {
   write(KEY_TUTORIAL, done ? '1' : '0');
 }
+
+// ---------------- 하던 판(이어 하기) ----------------
+const KEY_RUN = 'chaltteok.run';
+
+export function saveRun(data) {
+  write(KEY_RUN, JSON.stringify(data));
+}
+
+// 저장이 없거나 모양이 이상하면 null
+export function loadRun() {
+  try {
+    const d = JSON.parse(read(KEY_RUN));
+    const ok = d && d.v === 1 && d.stage >= 1 && d.stage <= MAX_STAGE && d.level >= 1 && d.player?.hp > 0
+      && Number.isFinite(d.runTime) && Array.isArray(d.weapons) && Array.isArray(d.skills) && Array.isArray(d.bossQueue);
+    return ok ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearRun() {
+  write(KEY_RUN, '');
+}

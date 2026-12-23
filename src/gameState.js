@@ -13,7 +13,8 @@ import { setStage } from './stage.js';
 import { skinOpen } from './meta.js';
 import { uiPrefs } from './uiKit.js';
 import { SKINS, skinIndexById } from './skins/index.js';
-import { loadBestLevel, saveBestLevel, loadBestTime, saveBestTime, loadSkinId, saveSkinId, loadMeta, saveMeta, requestPersist, loadShowGear, loadBigText, loadCalm, loadTutorialDone } from './storage.js';
+import { loadBestLevel, saveBestLevel, loadBestTime, saveBestTime, loadSkinId, saveSkinId, loadMeta, saveMeta, requestPersist, loadShowGear, loadBigText, loadCalm, loadTutorialDone, saveRun, loadRun, clearRun } from './storage.js';
+import { snapshot, restore } from './resume.js';
 
 const { width: MW, height: MH } = CONFIG.map; // 맵(넓은 떡판) 크기
 const { width: VW, height: VH } = CONFIG.view; // 화면(세로 9:16) 크기
@@ -122,6 +123,8 @@ export const game = {
   newRecord: false,
   skinIndex: skinIndexById(loadSkinId()),
   fps: 60,
+  runActive: false, // 저장해 둘 판이 진행 중인지
+  savedRun: loadRun(), // 이어 할 수 있는 판(없으면 null)
   input, // 화면에 조이스틱을 그리기 위해 참조
 };
 
@@ -192,6 +195,39 @@ export function startRun() {
     }
   }
   game.state = 'play';
+  game.runActive = true;
+  game.saveTimer = 0;
+  saveProgressNow(); // 새로 시작하면 예전에 저장한 판은 이 판으로 바뀌어요
+}
+
+// 하던 판 저장(진행 중일 때만). 앱이 닫혀도 이어 할 수 있어요.
+export function saveProgressNow() {
+  if (!game.runActive) return;
+  game.savedRun = snapshot(game);
+  saveRun(game.savedRun);
+}
+
+// 판이 끝났으면(클리어·게임 오버) 저장을 지워요
+export function endSavedRun() {
+  game.runActive = false;
+  game.savedRun = null;
+  clearRun();
+}
+
+// 저장해 둔 판 이어 하기
+export function resumeRun() {
+  const data = loadRun();
+  if (!data) {
+    game.savedRun = null;
+    return false;
+  }
+  game.stage = data.stage;
+  startRun();
+  restore(game, data);
+  setStage(game.stage);
+  snapCamera(game.cam, game.player);
+  saveProgressNow();
+  return true;
 }
 
 // 최고 기록(레벨·생존 시간) 저장. 새 기록이면 newRecord

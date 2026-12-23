@@ -19,7 +19,7 @@ import { HUD_LAYOUT, PAUSE_LAYOUT, GAMEOVER_LAYOUT, LEVELUP_LAYOUT, SKILL_LAYOUT
 import { SKINS } from './skins/index.js';
 import { sfx } from './audio.js';
 import { saveMeta, saveShowGear, saveTutorialDone } from './storage.js';
-import { DEBUG, game, hitCircle, hitRect, input, maxStage, rebuildGrid, recordProgress, startRun } from './gameState.js';
+import { DEBUG, game, hitCircle, hitRect, input, maxStage, rebuildGrid, recordProgress, startRun, saveProgressNow, endSavedRun, resumeRun } from './gameState.js';
 import { openCloset, openSettings } from './screens.js';
 
 // 일시정지 버튼(화면 위쪽 Ⅱ)을 눌렀는지
@@ -50,7 +50,13 @@ export function handleSkillInput() {
 export function updatePlay(dt) {
   if (input.wasPressed('KeyP') || input.blurred || pauseButtonTapped()) {
     game.state = 'paused';
+    saveProgressNow();
     return;
+  }
+  game.saveTimer += dt;
+  if (game.saveTimer >= CONFIG.resume.autosaveEvery) {
+    game.saveTimer = 0;
+    saveProgressNow();
   }
   // 성능 시험(주소 끝에 ?debug 를 붙였을 때만): F2 로 적 100마리
   if (DEBUG && input.wasPressed('F2')) {
@@ -96,6 +102,7 @@ export function updatePlay(dt) {
     endTutorial();
     vibrate(220);
     game.state = 'gameover';
+    endSavedRun();
     sfx('gameover');
     return;
   }
@@ -133,6 +140,7 @@ export function checkStageEvents() {
 export function finishStage() {
   const m = game.meta;
   const stage = game.stage;
+  endSavedRun(); // 클리어한 판은 이어 할 것이 없어요
   const d = decadeOf(stage);
   const stars = starsFor(stage, game.runTime, game.hits);
   const oldStars = starsOf(m, stage);
@@ -256,6 +264,7 @@ export function openCards(mode) {
   game.levelupTimer = CONFIG.xp.levelUpLockout;
   input.cancelPointer(); // 손가락을 떼지 않은 채로 카드가 눌리는 것 방지
   game.state = 'levelup';
+  saveProgressNow();
 }
 
 // 계열 보너스가 새로 열렸을 때: 가운데 안내 글자 + 아래 말풍선으로 효과를 알려요
@@ -285,6 +294,19 @@ export function chooseCard(index) {
   } else {
     game.state = 'play';
   }
+  saveProgressNow();
+}
+
+// 시작 화면의 '이어 하기': 안 고른 카드가 있었으면 카드 화면부터(회복 효과는 다시 주지 않아요)
+export function continueRun() {
+  if (!resumeRun()) return;
+  const mode = game.pendingLevelUps > 0 ? 'level' : game.pendingSpecial > 0 ? 'special' : null;
+  if (!mode) return;
+  game.cardMode = mode;
+  game.choices.length = 0;
+  rollForLevel();
+  game.levelupTimer = CONFIG.xp.levelUpLockout;
+  game.state = 'levelup';
 }
 
 export function updateLevelUp(dt) {
@@ -402,6 +424,8 @@ export function updatePaused() {
     game.state = 'play';
   } else if (toTitle) {
     recordProgress(); // 도중에 나가도 지금까지의 기록은 남겨요
+    saveProgressNow(); // 판은 남겨 둬서 시작 화면에서 이어 할 수 있어요
+    game.runActive = false;
     game.state = 'title';
   }
 }
