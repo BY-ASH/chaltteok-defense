@@ -476,6 +476,9 @@ export const CONFIG = {
 
   // ---------------- 경험치와 레벨업 ----------------
   //  레벨업에 필요한 경험치 = base + linear × (레벨-1) ^ power
+  // 이어 하기: 하던 판을 몇 초마다 저장할지
+  resume: { autosaveEvery: 10 },
+
   xp: {
     base: 3,
     linear: 3,

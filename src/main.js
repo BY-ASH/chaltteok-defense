@@ -7,7 +7,7 @@ import { drawCloset, drawWelcome } from './closetUi.js';
 import { drawUnlock } from './unlockUi.js';
 import { drawGear, drawClear } from './gearUi.js';
 import { drawGame, drawTitle } from './render.js';
-import { DEBUG, PERF, ctx, game, input, renderScale, say, startRun } from './gameState.js';
+import { DEBUG, PERF, ctx, game, input, renderScale, say, startRun, saveProgressNow } from './gameState.js';
 import { updateCloset, updateMusic, updateSettings, updateStages, updateTitle, updateWelcome } from './screens.js';
 import { chooseCard, finishStage, updateBlockZones, updateClear, updateGameOver, updateGear, updateLevelUp, updatePaused, updatePlay, updateUnlock } from './playFlow.js';
 
@@ -77,6 +77,10 @@ function frame(now) {
 }
 
 requestAnimationFrame(frame);
+
+// 다른 앱으로 가거나 창을 닫을 때 하던 판을 저장해요
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveProgressNow(); });
+window.addEventListener('pagehide', saveProgressNow);
 
 // 개발 중 확인용: 주소 끝에 ?debug 를 붙이면 콘솔에서 game 으로 상태를 볼 수 있고,
 // 화면 없이 게임 규칙만 한 걸음씩 돌려 볼 수도 있어요(예: __dbg.step(1/60))
