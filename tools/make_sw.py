@@ -24,10 +24,11 @@ self.addEventListener('install', (e) => {{
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 }});
 
+// 같은 주소의 다른 게임 저장 파일은 건드리지 않고, 찰떡방위대의 옛 저장 파일만 지워요.
 self.addEventListener('activate', (e) => {{
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('chaltteok-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 }});
