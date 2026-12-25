@@ -303,7 +303,7 @@ src/
 
 ## 출시 파일과 테스트
 
-- `privacy.html`(개인정보 처리방침, [날짜]·[개발자 이름]·[연락 이메일] 채우기), `release/`(앱 인증 `assetlinks.json` 틀과 순서, `by-ash.github.io` 저장소는 **허락받고** 만들기), `docs/`(스토어 등록 초안·플레이 출시 순서).
+- `privacy.html`(개인정보 안내. 내용이 바뀌면 시행일도 고치기. game2와 같은 양식), `release/`(앱 인증 `assetlinks.json` 틀과 순서, `by-ash.github.io` 저장소는 **허락받고** 만들기), `docs/`(스토어 등록 초안·플레이 출시 순서).
 - 테스트: `node --import ./tests/stub.mjs tests/run.mjs` — `tests/cases/`에 주제별 파일(boxes 상자·선물, meta 별·포인트·저장 이전, cosmetics 꾸미기 능력치, stage 스테이지·카드·설정 점검, synergy 계열, monetize 지급 통로·광고/결제 자리). 새 테스트는 cases 에 파일을 추가하고 run.mjs 목록에 이름을 적는다. 화면과 전투는 자동 테스트가 없으니 브라우저(`?debug`)로 확인한다.
 
 ## 화면과 좌표(중요)
