@@ -11,4 +11,4 @@ TWA(앱으로 포장한 웹 게임)가 주소창 없이 열리려면, 사이트�
 5. Bubblewrap/PWABuilder로 TWA를 만들 때 시작 주소는 게임 주소, 인증은 위 루트 사이트로 연결
 
 개인정보 처리방침 주소: `https://by-ash.github.io/chaltteok-defense/privacy.html`
-(`privacy.html`의 [날짜]·[개발자 이름]·[연락 이메일]을 채운 뒤 올려요.)
+(`privacy.html` 내용이 바뀌면 시행일도 고쳐요.)
