@@ -1,9 +1,10 @@
 // 자동으로 만든 파일(tools/make_sw.py): 오프라인 실행용 서비스 워커.
 // 인터넷이 되면 항상 최신 파일을 받아 오고, 안 될 때는 저장해 둔 파일로 열어요.
-const CACHE = 'chaltteok-614a726de0';
+const CACHE = 'chaltteok-7fcc3ea493';
 const FILES = [
   './',
   './index.html',
+  './privacy.html',
   './manifest.webmanifest',
   './src/audio.js',
   './src/camera.js',

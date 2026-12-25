@@ -3,7 +3,7 @@
 import hashlib, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-files = ['index.html', 'manifest.webmanifest']
+files = ['index.html', 'privacy.html', 'manifest.webmanifest']
 for sub in ['src', 'assets']:
     files += sorted(str(p.relative_to(ROOT)).replace('\\', '/') for p in (ROOT / sub).rglob('*') if p.is_file() and p.suffix in ('.js', '.css', '.woff2', '.png', '.json'))
 h = hashlib.sha1()
