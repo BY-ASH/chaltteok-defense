@@ -18,3 +18,4 @@ await done;
 ok(deleted.includes('chaltteok-old'), '옛 저장 파일은 지움');
 ok(!deleted.includes(mine), '지금 저장 파일은 남김');
 ok(!deleted.includes('bbangtteok-123'), '다른 게임 저장 파일은 남김');
+ok(code.includes("'./privacy.html'"), '개인정보 안내도 인터넷 없이 열려요');

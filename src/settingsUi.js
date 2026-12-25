@@ -57,6 +57,10 @@ export function drawSettings(ctx, game) {
 }
 
 // 만든 이야기 · 개인정보 안내 화면
+export const CREDITS_LAYOUT = {
+  privacy: { x: W / 2 - 160, y: 776, w: 320, h: 60 },
+};
+
 export function drawCredits(ctx) {
   ctx.fillStyle = '#fbeee4';
   ctx.fillRect(0, 0, W, H);
@@ -78,7 +82,6 @@ export function drawCredits(ctx) {
     ['이름·연락처 등을 모으지 않아요', 15, TEXT],
     ['기록은 이 기기 안에만 저장돼요', 15, TEXT],
     ['광고도 없고, 결제도 없어요', 15, TEXT],
-    ['자세한 내용: 저장소의 privacy.html', 14, TEXT_SOFT],
   ];
   let y = 150;
   for (const [str, size, color] of lines) {
@@ -86,5 +89,6 @@ export function drawCredits(ctx) {
     text(ctx, str, W / 2, y, size, color, 'center', 'normal');
     y += size + 18;
   }
+  button(ctx, CREDITS_LAYOUT.privacy, '개인정보 안내 보기', '#d9cfe8', 19);
   text(ctx, '화면을 누르면 돌아가요', W / 2, 900, 16, TEXT_SOFT, 'center', 'normal');
 }

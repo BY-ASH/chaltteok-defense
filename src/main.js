@@ -1,13 +1,13 @@
 // 게임 루프와 뒤로 가기 처리(진입점). 상태·화면별 코드는 gameState / screens / playFlow 에 있어요
 import { updateEffects } from './effects.js';
 import { drawStageSelect } from './stageUi.js';
-import { drawCredits } from './settingsUi.js';
+import { drawCredits, CREDITS_LAYOUT } from './settingsUi.js';
 import { drawSettings } from './settingsUi.js';
 import { drawCloset, drawWelcome } from './closetUi.js';
 import { drawUnlock } from './unlockUi.js';
 import { drawGear, drawClear } from './gearUi.js';
 import { drawGame, drawTitle } from './render.js';
-import { DEBUG, PERF, ctx, game, input, renderScale, say, startRun, saveProgressNow } from './gameState.js';
+import { DEBUG, PERF, ctx, game, input, renderScale, say, startRun, saveProgressNow, hitRect } from './gameState.js';
 import { updateCloset, updateMusic, updateSettings, updateStages, updateTitle, updateWelcome } from './screens.js';
 import { chooseCard, finishStage, updateBlockZones, updateClear, updateGameOver, updateGear, updateLevelUp, updatePaused, updatePlay, updateUnlock } from './playFlow.js';
 
@@ -43,6 +43,11 @@ function frame(now) {
     case 'closet': updateCloset(); break;
     case 'welcome': updateWelcome(); break;
     case 'credits':
+      if (input.clicks.some((c) => hitRect(c, CREDITS_LAYOUT.privacy))) {
+        input.cancelPointer();
+        location.href = './privacy.html'; // 개인정보 안내 페이지(돌아가기 링크가 있어요)
+        break;
+      }
       if (input.wasPressed('Escape', 'Enter') || input.clicks.length) {
         input.cancelPointer();
         game.state = 'settings';
