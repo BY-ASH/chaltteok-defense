@@ -98,8 +98,8 @@ export function drawCloset(ctx, game) {
   ctx.roundRect(130, 88, 390, 96, 26);
   ctx.fill();
   text(ctx, '오늘의 시루', 150, 112, 20, '#e07a5f', 'left');
-  text(ctx, `연속 ${meta.daily.streak}일째 · 3일, 7일째는 황금 상자 보너스`, 150, 142, 12, TEXT_SOFT, 'left', 'normal');
-  text(ctx, '떡 상자 70% · 황금 상자 30%', 150, 164, 13, TEXT_SOFT, 'left', 'normal');
+  text(ctx, `연속 ${meta.daily.streak}일째 · 3일, 7일째는 황금 상자 보너스`, 150, 142, 12, TEXT_SOFT, 'left', 'normal', 226);
+  text(ctx, '떡 상자 70% · 황금 상자 30%', 150, 164, 13, TEXT_SOFT, 'left', 'normal', 226);
   const ready = dailyReady(meta);
   button(ctx, CLOSET_LAYOUT.dailyBtn, ready ? '받기' : '내일 또!', ready ? '#f2b84b' : '#cbb3a8', 18);
 
@@ -169,9 +169,9 @@ export function drawCloset(ctx, game) {
   if (game.toast) {
     ctx.fillStyle = 'rgba(107,79,69,0.92)';
     ctx.beginPath();
-    ctx.roundRect(24, 14, W - 48, 44, 22);
+    ctx.roundRect(24, 273, W - 48, 42, 21); // 제목·버튼을 가리지 않게 보장 안내 글 위에
     ctx.fill();
-    fitText(ctx, game.toast.text, W / 2, 36, 14, '#ffffff', W - 70, 'center');
+    fitText(ctx, game.toast.text, W / 2, 295, 14, '#ffffff', W - 70, 'center');
   }
 
   // 상자 여는 연출: 흔들리다가 짠! 하고 나타나요

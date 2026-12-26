@@ -24,7 +24,7 @@ export class Input {
     this.blurred = false; // 창이 포커스를 잃었는지
 
     // 터치 조이스틱: 누른 곳이 중심(ax, ay), 지금 손가락 위치(x, y)
-    this.stick = { active: false, id: -1, ax: 0, ay: 0, x: 0, y: 0 };
+    this.stick = { active: false, id: -1, ax: 0, ay: 0, x: 0, y: 0, shiftY: 0 };
     this.usingTouch = window.matchMedia?.('(pointer: coarse)').matches || false;
 
     window.addEventListener('keydown', (e) => {
@@ -46,7 +46,7 @@ export class Input {
       if (document.hidden) lostFocus(); // 모바일에서 앱 전환 시 자동 일시정지
     });
 
-    canvas.addEventListener('pointerdown', (e) => {
+    const press = (e) => {
       e.preventDefault();
       const p = this.toView(e);
       this.clicks.push(p);
@@ -68,8 +68,19 @@ export class Input {
         this.touchStarts.set(e.pointerId, { x: p.x, y: p.y, t: performance.now(), moved: false });
         if (!this.stick.active && p.y >= CONFIG.view.height * CONFIG.touch.zoneTop) {
           Object.assign(this.stick, { active: true, id: e.pointerId, ax: p.x, ay: p.y, x: p.x, y: p.y });
+          // 화면 아래 여백을 눌렀으면 조이스틱 그림이 보이도록 중심만 화면 안으로 옮겨요(끄는 방향·거리는 그대로)
+          const maxY = CONFIG.view.height - CONFIG.touch.stickRadius - 8;
+          this.stick.shiftY = Math.max(0, p.y - maxY);
+          this.stick.ay -= this.stick.shiftY;
+          this.stick.y -= this.stick.shiftY;
         }
       }
+    };
+    canvas.addEventListener('pointerdown', press);
+    // 세로로 긴 폰: 게임 화면 위아래 여백을 만져도 조작돼요(마우스는 게임 화면 안에서만)
+    document.addEventListener('pointerdown', (e) => {
+      const outside = e.target === document.body || e.target === document.documentElement;
+      if (outside && e.pointerType !== 'mouse') press(e);
     });
     canvas.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'mouse') {
@@ -81,7 +92,7 @@ export class Input {
         if (st && Math.hypot(p.x - st.x, p.y - st.y) > CONFIG.touch.tapMaxMove) st.moved = true;
         if (this.stick.active && e.pointerId === this.stick.id) {
           this.stick.x = p.x;
-          this.stick.y = p.y;
+          this.stick.y = p.y - this.stick.shiftY;
         }
       }
     });
@@ -95,7 +106,7 @@ export class Input {
       this.touchStarts.delete(e.pointerId);
       if (e.type === 'pointerup' && st && !st.moved
         && performance.now() - st.t <= CONFIG.touch.tapMaxTime) {
-        this.tapScreen = { x: st.x, y: st.y };
+        this.tapScreen = { x: st.x, y: Math.min(CONFIG.view.height, Math.max(0, st.y)) }; // 여백을 톡 누르면 화면 끝으로
       }
       if (e.pointerId === this.stick.id) this.stick.active = false;
     };

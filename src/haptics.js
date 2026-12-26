@@ -5,7 +5,9 @@ import { loadVibOn, saveVibOn } from './storage.js';
 export const haptics = { on: loadVibOn() };
 
 export function vibSupported() {
-  return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+  // PC 브라우저에도 vibrate 함수는 있지만 울릴 장치가 없어서, 손가락으로 쓰는 기기인지도 함께 봐요
+  return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'
+    && !!window.matchMedia?.('(pointer: coarse)').matches;
 }
 
 export function setVibOn(on) {

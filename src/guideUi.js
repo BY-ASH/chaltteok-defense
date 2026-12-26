@@ -5,6 +5,7 @@ import { drawEnemy } from './enemyArt.js';
 import { drawItemIcon } from './render.js';
 import { drawSkillIcon } from './skills/index.js';
 import { STORY, QUICK, MANUAL } from './guideData.js';
+import { uiPrefs } from './uiKit.js';
 
 const W = CONFIG.view.width;
 const H = CONFIG.view.height;
@@ -13,7 +14,7 @@ const TEXT = '#6b4f45';
 const SOFT = '#a4857a';
 const ACCENT = '#e8a594';
 
-export const GUIDE_PAGES = { story: STORY, quick: QUICK, manual: MANUAL };
+const GUIDE_PAGES = { story: STORY, quick: QUICK, manual: MANUAL };
 export const GUIDE_TITLES = { story: '이야기', quick: '도움말', manual: '상세 사용법' };
 
 // 화면 배치(main.js 가 클릭 판정에도 써요)
@@ -306,51 +307,53 @@ const ILLUSTRATIONS = {
 
 // ---------------- 블록 배치 ----------------
 // dry = true 이면 그리지 않고 높이만 계산(글이 칸을 넘치는지 확인용)
-function layout(ctx, blocks, x, w, y0, time, dry) {
+// k = 글자 배율('글씨 크게'일 때 1보다 커요)
+function layout(ctx, blocks, x, w, y0, time, dry, k = 1) {
+  const z = (n) => Math.round(n * k);
   let y = y0;
   for (const b of blocks) {
     if (b.t === 'gap') {
       y += b.h;
     } else if (b.t === 'h') {
       if (!dry) {
-        t(ctx, b.text, x, y + 16, 21, ACCENT);
+        t(ctx, b.text, x, y + 16, z(21), ACCENT);
         ctx.fillStyle = 'rgba(232,165,148,0.35)';
         ctx.fillRect(x, y + 32, w, 3);
       }
       y += 44;
     } else if (b.t === 'p') {
-      const size = b.size || 18;
+      const size = z(b.size || 18);
       ctx.font = `${size}px ${FONT}`;
       const lines = wrap(ctx, b.text, w);
       const lh = Math.round(size * 1.55);
       if (!dry) lines.forEach((ln, i) => t(ctx, ln, x, y + lh / 2 + i * lh, size, b.color || TEXT, 'left', b.bold ? 'bold' : 'normal'));
       y += lines.length * lh + 12;
     } else if (b.t === 'key') {
-      ctx.font = `19px ${FONT}`;
+      ctx.font = `${z(19)}px ${FONT}`;
       const lines = wrap(ctx, b.text, w - 90);
-      const hh = Math.max(38, lines.length * 27);
+      const hh = Math.max(38, lines.length * z(27));
       if (!dry) {
         ctx.fillStyle = '#ffb4a2';
         ctx.beginPath();
         ctx.roundRect(x, y + (hh - 34) / 2, 70, 34, 17);
         ctx.fill();
         t(ctx, b.key, x + 35, y + hh / 2, 17, '#ffffff', 'center');
-        lines.forEach((ln, i) => t(ctx, ln, x + 84, y + 14 + i * 27, 19, TEXT, 'left', 'normal'));
+        lines.forEach((ln, i) => t(ctx, ln, x + 84, y + z(14) + i * z(27), z(19), TEXT, 'left', 'normal'));
       }
       y += hh + 12;
     } else if (b.t === 'row') {
       const compact = !!b.compact;
       const iconW = compact ? 62 : 80;
       const tw = w - iconW - 10;
-      const ts = compact ? 16 : 18; // 설명 글자 크기
-      const lh = compact ? 22 : 26;
+      const ts = z(compact ? 16 : 18); // 설명 글자 크기
+      const lh = z(compact ? 22 : 26);
       ctx.font = `${ts}px ${FONT}`;
       const lines = wrap(ctx, b.text, tw);
-      const hh = Math.max(compact ? 56 : 78, (compact ? 30 : 36) + lines.length * lh);
+      const hh = Math.max(compact ? 56 : 78, z(compact ? 30 : 36) + lines.length * lh);
       if (!dry) {
         drawIcon(ctx, b.icon, x + iconW / 2 - 2, y + hh / 2, time, compact);
-        fit(ctx, b.title, x + iconW, y + (compact ? 14 : 17), compact ? 19 : 21, TEXT, tw);
-        lines.forEach((ln, i) => t(ctx, ln, x + iconW, y + (compact ? 38 : 46) + i * lh, ts, SOFT, 'left', 'normal'));
+        fit(ctx, b.title, x + iconW, y + z(compact ? 14 : 17), z(compact ? 19 : 21), TEXT, tw);
+        lines.forEach((ln, i) => t(ctx, ln, x + iconW, y + z(compact ? 38 : 46) + i * lh, ts, SOFT, 'left', 'normal'));
       }
       y += hh + (compact ? 8 : 16);
     } else if (b.t === 'ill') {
@@ -368,11 +371,44 @@ function fit(ctx, str, x, y, size, color, maxW, align = 'left') {
   t(ctx, str, x, y, w > maxW ? Math.max(11, Math.floor((size * maxW) / w)) : size, color, align);
 }
 
-// 개발 확인용: 페이지 내용이 본문 칸에 들어가는지(남는 높이, 음수면 넘침)
-export function guideSpare(ctx, kind, index) {
-  const L = GUIDE_LAYOUT.body;
-  const end = layout(ctx, GUIDE_PAGES[kind][index].blocks, L.x, L.w, L.y, 0, true);
-  return L.bottom - end;
+// 화면에 보여줄 쪽 목록. '글씨 크게'면 글자를 키우고, 넘치는 쪽은 나눠요.
+//  (도움말은 한 쪽짜리, 이야기는 그림과 글이 한 묶음이라 나누지 않고 들어가는 만큼만 키워요)
+const BIG = 1.14;
+const cache = new Map();
+export function guidePages(ctx, kind) {
+  if (!uiPrefs.big) return GUIDE_PAGES[kind];
+  const key = `${kind}:${globalThis.document?.fonts?.status}`; // 글꼴이 늦게 오면 너비가 달라져서 다시 계산
+  if (!cache.has(key)) cache.set(key, GUIDE_PAGES[kind].flatMap((p) => (kind === 'manual' ? splitPage(ctx, p) : [growPage(ctx, p)])));
+  return cache.get(key);
+}
+
+const heightOf = (ctx, blocks, k) => layout(ctx, blocks, 0, GUIDE_LAYOUT.body.w, 0, 0, true, k);
+const ROOM = GUIDE_LAYOUT.body.bottom - GUIDE_LAYOUT.body.y;
+
+function growPage(ctx, page) {
+  let k = BIG;
+  while (k > 1 && heightOf(ctx, page.blocks, k) > ROOM) k -= 0.02;
+  return { ...page, k: Math.max(1, k) };
+}
+
+function splitPage(ctx, page) {
+  const grown = growPage(ctx, page);
+  if (grown.k >= 1.07) return [grown]; // 조금만 줄이면 한 쪽에 들어가면 나누지 않아요
+  const groups = [[]];
+  for (const b of page.blocks) {
+    const cur = groups[groups.length - 1];
+    if (cur.length && heightOf(ctx, [...cur, b], BIG) > ROOM) {
+      const next = [];
+      while (cur.length > 1 && (cur[cur.length - 1].t === 'h' || cur[cur.length - 1].t === 'gap')) next.unshift(cur.pop()); // 작은 제목만 남지 않게
+      groups.push([...next.filter((x) => x.t !== 'gap'), b]);
+    } else cur.push(b);
+  }
+  return groups.map((blocks, i) => ({ title: i ? `${page.title} (계속)` : page.title, blocks, k: BIG }));
+}
+
+// 개발 확인용: 쪽마다 본문 칸에 남는 높이(음수면 넘침)
+export function guideSpare(ctx, kind) {
+  return guidePages(ctx, kind).map((p) => Math.round(ROOM - heightOf(ctx, p.blocks, p.k)));
 }
 
 function button(ctx, b, label, color, enabled = true) {
@@ -388,7 +424,7 @@ function button(ctx, b, label, color, enabled = true) {
 // 화면 전체에 덮어 그리기
 export function drawGuide(ctx, game) {
   const g = game.guide;
-  const pages = GUIDE_PAGES[g.kind];
+  const pages = guidePages(ctx, g.kind);
   const page = pages[g.page];
   const L = GUIDE_LAYOUT;
 
@@ -408,7 +444,7 @@ export function drawGuide(ctx, game) {
   if (pages.length > 1) t(ctx, `${g.page + 1} / ${pages.length}`, L.panel.x + L.panel.w - 28, 70, 16, SOFT, 'right');
   fit(ctx, page.title, W / 2, 98, 28, TEXT, L.panel.w - 60, 'center');
 
-  layout(ctx, page.blocks, L.body.x, L.body.w, L.body.y, game.time, false);
+  layout(ctx, page.blocks, L.body.x, L.body.w, L.body.y, game.time, false, page.k);
 
   // 아래 버튼
   const multi = pages.length > 1;

@@ -97,6 +97,13 @@ export function updatePlay(dt) {
   game.freezeTimer = Math.max(0, game.freezeTimer - dt);
   game.slowTimer = Math.max(0, game.slowTimer - dt);
 
+  // 스테이지 보스를 쓰러뜨렸으면 클리어! (같은 순간에 떡도 쓰러졌다면 클리어로 인정해요)
+  if (game.stageCleared) {
+    game.player.hp = Math.max(1, game.player.hp);
+    finishStage();
+    return;
+  }
+
   if (game.player.hp <= 0) {
     recordProgress();
     endTutorial();
@@ -104,12 +111,6 @@ export function updatePlay(dt) {
     game.state = 'gameover';
     endSavedRun();
     sfx('gameover');
-    return;
-  }
-
-  // 스테이지 보스를 쓰러뜨렸으면 클리어!
-  if (game.stageCleared) {
-    finishStage();
     return;
   }
 

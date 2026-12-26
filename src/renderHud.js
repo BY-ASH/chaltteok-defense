@@ -10,6 +10,7 @@ import { classOfCard, CLASS_IDS } from './synergy.js';
 import { HUD_LAYOUT, LEVELUP_LAYOUT, SKILL_LAYOUT } from './layouts.js';
 import { drawItemIcon } from './renderWorld.js';
 import { fitText, roundBar, text, veil } from './drawUtil.js';
+import { scaled } from './uiKit.js';
 
 const { width: W, height: H } = CONFIG.view;
 const FONT = '"Jua", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
@@ -102,7 +103,7 @@ export function drawHud(ctx, game) {
   for (const w of p.weaponList) {
     const def = CONFIG.weapons[w.id];
     const label = `${def.short || def.name} ${w.level}`;
-    ctx.font = `13px ${FONT}`;
+    ctx.font = `${scaled(13)}px ${FONT}`;
     const pw = ctx.measureText(label).width + 22;
     ctx.fillStyle = def.color;
     ctx.globalAlpha = 0.85;
@@ -118,7 +119,7 @@ export function drawHud(ctx, game) {
   const boss = game.boss;
   if (boss && boss.alive) {
     const bn = boss.mini ? CONFIG.enemies[boss.type].name : `스테이지 보스 · ${CONFIG.enemies[boss.type].name}`;
-    ctx.font = `15px ${FONT}`;
+    ctx.font = `${scaled(15)}px ${FONT}`;
     const pw = ctx.measureText(bn).width + 46;
     ctx.fillStyle = 'rgba(255,255,255,0.88)'; // 이름표
     ctx.beginPath();

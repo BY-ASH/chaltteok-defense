@@ -12,10 +12,10 @@ import { availableLangs, getLang, setLang } from './i18n.js';
 import { haptics, setVibOn, vibSupported, vibrate } from './haptics.js';
 import { TITLE_LAYOUT, titleButtons } from './render.js';
 import { SKINS } from './skins/index.js';
-import { GUIDE_LAYOUT, GUIDE_PAGES } from './guideUi.js';
+import { GUIDE_LAYOUT, guidePages } from './guideUi.js';
 import { audio, setMusic, setMusicOn, setSfxOn, sfx } from './audio.js';
 import { saveMeta, exportCode, importCode, saveShowGear, saveBigText, saveCalm, saveTutorialDone } from './storage.js';
-import { PAGES, changeSkin, changeStage, game, hitCircle, hitRect, input, say, startRun } from './gameState.js';
+import { PAGES, changeSkin, changeStage, ctx, game, hitCircle, hitRect, input, say, startRun } from './gameState.js';
 import { continueRun } from './playFlow.js';
 import { openGear } from './playFlow.js';
 
@@ -23,7 +23,7 @@ import { openGear } from './playFlow.js';
 // 이야기·설명서가 열려 있을 때의 입력: ◀ ▶ 쪽 넘기기, 닫기
 export function updateGuide() {
   const g = game.guide;
-  const last = GUIDE_PAGES[g.kind].length - 1;
+  const last = guidePages(ctx, g.kind).length - 1;
   const multi = last > 0;
   let close = input.wasPressed('Escape', 'Enter', 'NumpadEnter');
   if (multi && input.wasPressed('ArrowLeft', 'KeyA')) g.page = Math.max(0, g.page - 1);
@@ -100,7 +100,7 @@ export function updateTitle() {
   if (start) {
     const sk = SKINS[game.skinIndex];
     if (!skinOpen(game.meta, sk)) { // 봉인된 떡으로는 시작할 수 없어요
-      say(`아직 봉인된 떡이에요! 스테이지 ${sk.unlock}을 클리어하면 열려요`);
+      say(`아직 봉인된 떡이에요! 스테이지 ${sk.unlock} 클리어하면 열려요`);
       return;
     }
     if (input.usingTouch) enterFullscreen();

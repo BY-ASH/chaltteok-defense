@@ -7,7 +7,7 @@ import { inView } from './camera.js';
 import { buildTile } from './themes.js';
 import { drawGearWear } from './gearWear.js';
 import { patternCache } from './layouts.js';
-import { eyeBlink, text } from './drawUtil.js';
+import { eyeBlink, worldText as text } from './drawUtil.js';
 
 const { width: W, height: H } = CONFIG.view;
 const { width: MW, height: MH } = CONFIG.map;

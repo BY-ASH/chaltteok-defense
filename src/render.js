@@ -140,7 +140,7 @@ export function drawTitle(ctx, game) {
   arrowButton(ctx, L.prev, -1);
   arrowButton(ctx, L.next, 1);
   text(ctx, skin.name, W / 2, 448, 24, locked ? '#a4857a' : TEXT);
-  text(ctx, locked ? `스테이지 ${skin.unlock}을 클리어하면 열려요` : `${skin.description}  (${game.skinIndex + 1}/${SKINS.length})`, W / 2, 478, 14, locked ? '#d9785f' : TEXT_SOFT, 'center', 'normal');
+  text(ctx, locked ? `스테이지 ${skin.unlock} 클리어하면 열려요` : `${skin.description}  (${game.skinIndex + 1}/${SKINS.length})`, W / 2, 478, 14, locked ? '#d9785f' : TEXT_SOFT, 'center', 'normal');
 
   // 스테이지 고르기
   const maxStage = Math.min(CONFIG.stage.count, meta.cleared + 1);
@@ -247,7 +247,7 @@ export function drawGame(ctx, game) {
     text(ctx, '말랑…', W / 2, 220, 40);
     text(ctx, '떡이 쓰러졌어요', W / 2, 270, 36);
     text(ctx, `스테이지 ${game.stage}   ·   생존 ${formatTime(game.runTime)}   ·   레벨 ${game.level} / ${stageMaxLevel(game.stage)}`, W / 2, 350, 20);
-    text(ctx, `곰팡이 처치 ${game.kills}${game.bossKills > 0 ? `  ·  왕곰팡이 ${game.bossKills}` : ''}`, W / 2, 388, 19);
+    text(ctx, `곰팡이 처치 ${game.kills}${game.bossKills > 0 ? `  ·  보스 처치 ${game.bossKills}` : ''}`, W / 2, 388, 19);
     text(ctx, '같은 스테이지를 처음부터 다시 도전해요 (장비는 그대로)', W / 2, 450, 15, TEXT_SOFT);
     drawUpgradeSummary(ctx, game, 235);
     button(ctx, GAMEOVER_LAYOUT.retry, touch ? '다시 시작' : 'Enter  다시 시작');

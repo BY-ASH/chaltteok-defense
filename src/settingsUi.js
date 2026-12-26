@@ -2,7 +2,7 @@
 import { audio } from './audio.js';
 import { haptics, vibSupported } from './haptics.js';
 import {
-  W, H, TEXT, TEXT_SOFT, text, button, toggle, uiPrefs,
+  W, H, TEXT, TEXT_SOFT, text, fitText, button, toggle, uiPrefs,
 } from './uiKit.js';
 import { availableLangs, getLang, LANGS } from './i18n.js';
 
@@ -49,9 +49,9 @@ export function drawSettings(ctx, game) {
   if (game.toast) {
     ctx.fillStyle = 'rgba(107,79,69,0.92)';
     ctx.beginPath();
-    ctx.roundRect(30, 14, W - 60, 40, 20);
+    ctx.roundRect(30, 714, W - 60, 46, 23); // 제목·버튼을 가리지 않게 백업 안내 글 위에
     ctx.fill();
-    text(ctx, game.toast.text, W / 2, 35, 14, '#ffffff');
+    fitText(ctx, game.toast.text, W / 2, 738, 14, '#ffffff', W - 84, 'center');
   }
   button(ctx, L.back, '돌아가기', '#cbb3a8');
 }

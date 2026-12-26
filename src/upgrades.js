@@ -165,7 +165,7 @@ export function cardInfo(card, player) {
       name: CONFIG.skills[sid].name,
       kind: '스킬',
       text: CONFIG.skills[sid].desc,
-      sub: `${describeSkill(sid)} · 단축키 ${keyNo}`,
+      sub: `${describeSkill(sid)} · 스킬 ${keyNo}번 칸`,
     };
   }
   if (isWeaponCard(card.id)) {

@@ -114,7 +114,7 @@ export const MANUAL = [
     title: '4. 강화 카드',
     blocks: [
       { t: 'p', text: `등급: 일반 ${rar[0].weight}% / 희귀 ${rar[1].weight}% / 영웅 ${rar[2].weight}%. 높을수록 효과가 커요.`, size: 16 },
-      { t: 'p', text: '강화 카드는 모두 20종이에요.', size: 16 },
+      { t: 'p', text: `강화 카드는 모두 ${Object.keys(C.upgrades.list).length}종이에요.`, size: 16 },
       { t: 'row', icon: { k: 'text', id: '장비' }, title: '떡피 · 고물 · 참기름 · 고명', text: '최대 체력 / 획득 범위 / 이동 속도 / 공격력(모든 무기)', compact: true },
       { t: 'row', icon: { k: 'text', id: '방어' }, title: '쑥 방패 · 깨소금', text: '받는 피해 감소 / 치명타 확률(피해 2배)', compact: true },
       { t: 'row', icon: { k: 'text', id: '능력' }, title: '재빠른 손 · 여러 갈래 · 꿰뚫는 알갱이 · 멀리 던지기 · 스킬 가속', text: '공격 속도, 떡꼬치 발사체·관통, 사거리, 스킬 쿨타임', compact: true },
